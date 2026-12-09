@@ -34,7 +34,6 @@ function LiveSession({ id }: { id: string }) {
   const [follow, setFollow] = useState(true);
   const [sound, setSound] = useState(false);
   const [beat, setBeat] = useState<number | null>(null);
-  const [localView, setLocalView] = useState<'auto' | 'pdf' | 'score'>('auto');
   const [score, setScore] = useState<any>(null);
   const resolvedFor = useRef<string | null>(null);
 
@@ -91,8 +90,8 @@ function LiveSession({ id }: { id: string }) {
   if (live.ended) return <div className="page"><Notice kind="info" title="El ensayo en directo ha terminado">Gracias. Puedes seguir estudiando desde la biblioteca.</Notice></div>;
 
   const msgs = s.messages.filter((m) => audienceMatches(m.audience, me?.sectionIds ?? [], me?.role === 'director'));
-  const view = localView !== 'auto' ? localView : s.view;
-  const showScore = (view === 'score' && score?.published) || (view === 'auto' && !resolution?.part && score?.published);
+  // con PDF original se enseña siempre el original; la versión redibujada solo si la parte no tuviera original
+  const showScore = !resolution?.part && score?.published;
   const syncState = conn !== 'conectado' ? 'desconectado' : live.syncing ? 'sincronizando' : 'conectado';
 
   const header = (
@@ -125,7 +124,6 @@ function LiveSession({ id }: { id: string }) {
         <span className="grow" />
         <button className={`btn sm ${follow ? 'on' : ''}`} onClick={() => setFollow(!follow)} data-testid="follow-toggle">{follow ? <Eye size={14} /> : <EyeOff size={14} />} Seguir al director</button>
         {score?.published && <button className={`btn sm ${sound ? 'on' : ''}`} onClick={() => setSound(!sound)} title="Sonido guía sintético de tu parte">{sound ? <Volume2 size={14} /> : <VolumeX size={14} />} Guía</button>}
-        {resolution?.part && score?.published && <select className="input" style={{ width: 'auto', minHeight: 32 }} value={localView} onChange={(e) => setLocalView(e.target.value as any)}><option value="auto">Vista: la que indique la dirección</option><option value="pdf">PDF original</option><option value="score">Partitura editable</option></select>}
       </div>}
       {msgs[0] && Date.now() - msgs[0].at < 10 * 60_000 && <div className="director-msg" data-testid="director-message">📣 {msgs[0].text} <span className="xs faint" style={{ fontWeight: 400 }}>· {fmtTime(new Date(msgs[0].at))}</span></div>}
     </div>
