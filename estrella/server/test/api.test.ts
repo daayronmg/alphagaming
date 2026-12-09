@@ -118,15 +118,10 @@ test('marchas privadas: solo las ve su dueño; ni la dirección ni otros compone
     fd.append('entries', JSON.stringify([{ title: 'Marcha secreta de A', composer: 'Yo', from: 1, to: 1 }]));
     return fetch(`${base}/library/private/import-book`, { method: 'POST', headers: { cookie: await cookieOf(email), 'x-estrella': '1' }, body: fd });
   };
-  // sin el permiso no se puede; con él, sí
-  assert.equal((await upload('componente.a@estrella.demo')).status, 403);
-  await pool.query(`update users set permissions = array_append(permissions, 'library.private') where email = 'componente.a@estrella.demo'`);
-  const { forgetUser } = await import('../src/lib/auth.ts');
-  forgetUser((await pool.query(`select id from users where email = 'componente.a@estrella.demo'`)).rows[0].id);
+  // cualquier componente puede subir sus propias marchas (sin pedir permiso)
   const up = await upload('componente.a@estrella.demo');
   assert.equal(up.status, 200);
   const id = (await up.json()).results[0].marcha_id;
-  assert.equal((await upload('componente.b@estrella.demo')).status, 403);
   // se guarda con el instrumento y la voz de A (corneta 3ª), no con lo que diga el formulario
   const part = (await pool.query('select id, file_id, instrument_id, voice_id from parts where marcha_id = $1', [id])).rows[0];
   assert.deepEqual([part.instrument_id, part.voice_id], [1, 3]);
