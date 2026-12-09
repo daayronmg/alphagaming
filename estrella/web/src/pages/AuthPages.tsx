@@ -12,7 +12,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="pub auth-pub">
       <header className="pub-hero">
-        <img src="/escudo-oro.png" alt="Escudo de la banda" className="pub-logo" />
+        <img src="/escudo-oro2.png" alt="Escudo de la banda" className="pub-logo" />
         <div className="pub-kicker">Banda de Cornetas y Tambores<br />Estrella / Málaga /</div>
         <div className="pub-eyebrow">Acceso para la banda</div>
         <h1 className="pub-title" style={{ fontSize: 'min(8rem, calc((100vw - 64px) / 5.6))' }}>Componentes</h1>
