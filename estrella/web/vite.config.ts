@@ -25,6 +25,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['push-sw.js'], // avisos en el móvil
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,mjs}', 'sounds/*.{mp3,json}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: '/index.html',

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { config } from './config.ts';
 import { authMiddleware, csrfGuard } from './lib/auth.ts';
 import { rsvpLinkRouter } from './lib/rsvpMail.ts';
+import { pushRouter } from './lib/push.ts';
 import { privacyGuard } from './lib/privacy.ts';
 import { errorHandler } from './lib/http.ts';
 import { authRouter } from './routes/auth.ts';
@@ -77,6 +78,7 @@ export function createApp() {
   app.use('/api/logros', achievementsRouter);
   app.use('/api/publico', publicRouter);
   app.use('/api/solicitudes', solicitudesRouter);
+  app.use('/api/push', pushRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Ruta no encontrada.' }));
 
   // Interfaz compilada (producción): un solo servidor para API, WebSocket y PWA

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bell, KeyRound, Monitor, Download, Radio, UserRound } from '../components/icons';
 import { get, put, post, del } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -6,6 +6,7 @@ import { useLoad, Field, useToast, Notice } from '../components/ui';
 import { fmtDateTime, assignmentLabel } from '../lib/format';
 import { autoFollowEnabled } from '../components/Layout';
 import { ScanFace } from '../components/icons';
+import { pushSupported, pushActive, enablePush, disablePush, testPush, isIos, isStandalone } from '../lib/push';
 import { passkeySupported, addPasskey, myPasskeys, passkeyError, unlockName } from '../lib/passkey';
 
 export default function Settings() {
@@ -40,6 +41,7 @@ export default function Settings() {
         {!keys.data?.length && <p className="small muted" style={{ margin: 0 }}>Actívalo y entrarás sin escribir la contraseña.</p>}
         <button className="btn sm primary" style={{ alignSelf: 'flex-start' }} onClick={async () => { try { await addPasskey(); keys.reload(); toast({ kind: 'ok', text: 'Activado en este dispositivo' }); } catch (e) { const m = passkeyError(e); if (m) toast({ kind: 'error', text: m }); } }}><ScanFace size={16} /> Activar en este dispositivo</button>
       </div>}
+      <PushCard />
       <div className="card stack">
         <h3><Bell size={18} /> Notificaciones</h3>
         <label className="checkbox"><input type="checkbox" checked={prefs.mute_non_urgent} onChange={(e) => savePrefs({ ...prefs, mute_non_urgent: e.target.checked })} /> Silenciar todas las notificaciones no urgentes</label>
@@ -68,6 +70,33 @@ export default function Settings() {
         <p className="small muted">Descarga una copia de tus datos personales en ESTRELLA. Para rectificar o suprimir datos, contacta con la dirección.</p>
         <a className="btn sm" style={{ alignSelf: 'flex-start' }} href="/api/auth/export">Descargar mis datos (JSON)</a>
       </div>
+    </div>
+  );
+}
+
+/** Avisos en el móvil: ensayos, actuaciones, cambios y avisos de la dirección. */
+function PushCard() {
+  const toast = useToast();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { pushActive().then(setOn).catch(() => setOn(false)); }, []);
+  const iosNoApp = isIos() && !isStandalone();
+  const run = async (f: () => Promise<void>, ok: string) => {
+    setBusy(true);
+    try { await f(); setOn(await pushActive()); toast({ kind: 'ok', text: ok }); } catch (e) { toast({ kind: 'error', text: (e as Error).message }); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card stack">
+      <h3><Bell size={18} /> Avisos en este móvil</h3>
+      <p className="small muted" style={{ margin: 0 }}>Te llega un aviso como un mensaje cuando se pone un ensayo o una actuación, cuando cambia o se cancela, y con los avisos de la dirección.</p>
+      {iosNoApp ? <Notice kind="info" title="En iPhone, primero instala la app">Abre la web en Safari → botón de compartir → «Añadir a pantalla de inicio». Luego ábrela desde el icono y vuelve aquí.</Notice>
+        : !pushSupported() ? <Notice kind="warn">Este navegador no admite avisos. Prueba con Chrome (Android) o con la app instalada (iPhone).</Notice>
+        : on ? <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <span className="badge ok">Activados</span>
+            <button className="btn sm" disabled={busy} onClick={() => run(async () => { const r = await testPush(); if (!r.sent) throw new Error('No se pudo enviar la prueba.'); }, 'Prueba enviada: te debería llegar ahora.')}>Mandarme una prueba</button>
+            <button className="btn sm" disabled={busy} onClick={() => run(disablePush, 'Avisos desactivados en este móvil.')}>Desactivar</button>
+          </div>
+        : <button className="btn sm primary" style={{ alignSelf: 'flex-start' }} disabled={busy || on === null} onClick={() => run(enablePush, 'Avisos activados.')}><Bell size={16} /> Activar avisos</button>}
     </div>
   );
 }

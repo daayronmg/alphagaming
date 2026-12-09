@@ -11,6 +11,7 @@ import { useToast, Modal } from './ui';
 import { onOutbox, pending } from '../lib/offline';
 import { initials } from '../lib/format';
 import { PasskeyOffer } from './PasskeyOffer';
+import { PushOffer } from './PushOffer';
 
 export function useTheme(): ['dark' | 'light', () => void] {
   const [t, setT] = useState<'dark' | 'light'>(() => (localStorage.getItem('estrella.theme') as any) || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
@@ -192,6 +193,7 @@ export default function Layout() {
         <button onClick={() => setMore(true)} aria-label="Perfil y más opciones" className={more ? 'active' : ''}><UserRound size={26} />{doubtCount > 0 && <span className="dot" />}</button>
       </nav>
       {loc.pathname === '/' && !live && <PasskeyOffer />}
+      {(loc.pathname === '/' || loc.pathname === '/calendario') && !live && <PushOffer />}
       {more && (
         <Modal title={appName} onClose={() => setMore(false)}>
           <div className="stack sm">
