@@ -687,7 +687,7 @@ html.solo-route .main { margin: 0 !important; }
 .pub-hero p { max-width: 500px; margin: 20px auto 0; line-height: 1.55; color: var(--tinta); opacity: .92; }
 .pub-body { position: relative; padding: 4px 28px 20px; }
 .pub-card { width: min(520px, 100%); margin: 0 auto; display: grid; gap: 16px; padding: 22px 18px;
-  background: rgba(16, 13, 9, .72); border: 1px solid rgba(222, 192, 128, .55); outline: 1px solid rgba(222, 192, 128, .25); outline-offset: 4px; }
+  background: rgba(16, 13, 9, .72); border: 1px solid rgba(222, 192, 128, .55);  }
 .pub-card label { display: grid; gap: 4px; font-size: .7rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--oro); }
 .pub-card input, .pub-card select, .pub-card textarea { width: 100%; font: inherit; font-size: 16px; letter-spacing: 0; text-transform: none; font-weight: 400;
   color: var(--tinta); background: transparent; border: 0; border-bottom: 1px solid rgba(222, 192, 128, .45); border-radius: 0; padding: 8px 2px; }
@@ -699,7 +699,7 @@ html.solo-route .main { margin: 0 !important; }
 .pub-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 380px) { .pub-2 { grid-template-columns: 1fr; } }
 .pub-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-.pub-btn { margin-top: 6px; padding: 14px; border: 0; background: url('/oro-grano2.png') 0 0 / 256px, linear-gradient(180deg, #f3dca0 0%, #d2ab5c 45%, #e8c886 60%, #a57a36 100%); color: #14100a; cursor: pointer;
+.pub-btn { margin-top: 6px; padding: 14px; border: 0; background: linear-gradient(180deg, #f1d99c 0%, #d4ae62 50%, #b68a42 100%); color: #14100a; cursor: pointer;
   font-family: 'Anton', Impact, var(--font-display); font-size: 1.35rem; letter-spacing: .06em; text-transform: uppercase; }
 .pub-btn:disabled { opacity: .6; }
 .pub-err { padding: 10px 12px; border: 1px solid rgba(232, 120, 72, .6); color: #ffc9a8; font-size: .9rem; }
@@ -730,7 +730,7 @@ html.solo-route .main { margin: 0 !important; }
 .auth-pub .pub-eyebrow { margin-top: 16vh; }
 .auth-pub-body { display: grid; justify-items: center; }
 .auth-pub-body > .card, .auth-pub-body > form.card { width: min(440px, 100%); border-radius: 0; background: var(--surface);
-  border: 1px solid rgba(222, 192, 128, .55); outline: 1px solid rgba(222, 192, 128, .25); outline-offset: 4px; box-shadow: none; }
+  border: 1px solid rgba(222, 192, 128, .55);  box-shadow: none; }
 .auth-pub h2 { font-family: 'Anton', Impact, var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: .02em; color: var(--gold); font-size: 1.9rem; margin: 0;
   background: url('/oro-grano2.png') 0 0 / 256px, linear-gradient(180deg, #f6e2a8 0%, #c9a04c 38%, #ecce8c 52%, #8a6428 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .auth-pub .field > span { font-size: .7rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
@@ -738,7 +738,7 @@ html.solo-route .main { margin: 0 !important; }
 .auth-pub .input:focus { border-color: var(--gold); box-shadow: none; outline: none; }
 .auth-pub .btn { border-radius: 0; background: transparent; border: 1px solid rgba(222, 192, 128, .6); color: var(--gold); }
 .auth-pub .btn:hover { background: rgba(222, 192, 128, .1); }
-.auth-pub .btn.primary { background: url('/oro-grano2.png') 0 0 / 256px, linear-gradient(180deg, #f3dca0 0%, #d2ab5c 45%, #e8c886 60%, #a57a36 100%); color: #14100a; border: 0;
+.auth-pub .btn.primary { background: linear-gradient(180deg, #f1d99c 0%, #d4ae62 50%, #b68a42 100%); color: #14100a; border: 0;
   font-family: 'Anton', Impact, var(--font-display); font-weight: 400; font-size: 1.25rem; letter-spacing: .06em; text-transform: uppercase; }
 .auth-pub a { color: var(--text-2); }
 .auth-pub .or-sep span { background: transparent; color: var(--text-3); }
