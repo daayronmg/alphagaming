@@ -59,27 +59,6 @@ export default function Home() {
         </div>
       </section>
 
-      <OfflineDownload card />
-
-      {director && (
-        <div className="director-actions">
-          <button className="director-tile" onClick={() => setPlanning(true)} data-testid="plan-rehearsal">
-            <CalendarPlus size={28} /><b>Programar ensayo</b><span>Día, hora y lugar. A todos les llega para que digan si van.</span>
-          </button>
-          <Link className="director-tile dark" to="/dirigir" data-testid="direct-rehearsal">
-            <Baton size={28} /><b>{session ? 'Seguir dirigiendo' : 'Dirigir ensayo'}</b><span>Tocas una marcha y a todos les sale al momento.</span>
-          </Link>
-          {can('library.manage') && (
-            <Link className="director-tile" to="/biblioteca/importar" data-testid="upload-marchas">
-              <Upload size={28} /><b>Subir marchas</b><span>Sube el PDF de una voz: la app separa cada marcha y saca las notas.</span>
-            </Link>
-          )}
-          <Link className="director-tile" to="/estadisticas" data-testid="attendance-stats">
-            <BarChart3 size={28} /><b>Asistencia</b><span>Recuento de cada componente: asistencias, retrasos y faltas.</span>
-          </Link>
-        </div>
-      )}
-
       {/* 1. El director está dirigiendo: directo a la marcha */}
       {session && (
         <Link to={director ? '/dirigir' : '/en-directo'} className="card big-action live" data-testid="home-live">
@@ -116,6 +95,27 @@ export default function Home() {
       ) : (
         <div className="card"><div className="row"><CalendarDays size={20} className="faint" /><span className="muted">No hay ensayos próximos.</span></div></div>
       )}
+
+      {director && (
+        <div className="director-actions">
+          <button className="director-tile" onClick={() => setPlanning(true)} data-testid="plan-rehearsal">
+            <CalendarPlus size={28} /><b>Programar ensayo</b><span>Día, hora y lugar. A todos les llega para que digan si van.</span>
+          </button>
+          <Link className="director-tile dark" to="/dirigir" data-testid="direct-rehearsal">
+            <Baton size={28} /><b>{session ? 'Seguir dirigiendo' : 'Dirigir ensayo'}</b><span>Tocas una marcha y a todos les sale al momento.</span>
+          </Link>
+          {can('library.manage') && (
+            <Link className="director-tile" to="/biblioteca/importar" data-testid="upload-marchas">
+              <Upload size={28} /><b>Subir marchas</b><span>Sube el PDF de una voz: la app separa cada marcha y saca las notas.</span>
+            </Link>
+          )}
+          <Link className="director-tile" to="/estadisticas" data-testid="attendance-stats">
+            <BarChart3 size={28} /><b>Asistencia</b><span>Recuento de cada componente: asistencias, retrasos y faltas.</span>
+          </Link>
+        </div>
+      )}
+
+      <OfflineDownload card />
 
       <AchievementsCard />
 

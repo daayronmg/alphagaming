@@ -57,7 +57,7 @@ export function Login() {
         <Field label="Correo o teléfono"><input className="input" name="usuario" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
         <Field label="Contraseña"><input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
         <button className={`btn lg ${canPasskey ? '' : 'primary'}`} disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
-        <div className="row between small"><Link className="muted" to="/recuperar">¿Has olvidado la contraseña?</Link><Link className="muted" to="/registro">Tengo una invitación</Link></div>
+        <div className="row between small"><Link className="muted" to="/recuperar">¿Has olvidado la contraseña?</Link><Link className="muted" to="/registro">Crear mi cuenta</Link></div>
       </form>
       <div className="auth-public">
         <div className="auth-public-title">¿No eres de la banda?</div>
@@ -89,9 +89,15 @@ export function Register() {
   return (
     <Shell>
       <form className="card stack" onSubmit={submit}>
-        <div><h2>Activar mi cuenta</h2><p className="muted small">El registro solo es posible con una invitación de la dirección.</p></div>
+        <div><h2>Crear mi cuenta</h2></div>
+        {!inv && <Notice kind="info" title="Usa el enlace de la banda">Abre el enlace que te pasaron por WhatsApp y te registras directamente, sin código. Si lo tienes copiado, pégalo aquí abajo.</Notice>}
         {err && <Notice kind="danger">{err}</Notice>}
-        <Field label="Código de invitación"><input className="input mono" value={code} onChange={(e) => setCode(e.target.value.trim())} required /></Field>
+        <Field label="Enlace o código de invitación"><input className="input mono" placeholder="Pega aquí el enlace" value={code} onChange={(e) => {
+          const v = e.target.value.trim();
+          const m = /\/unirse\/([^/?#\s]+)/.exec(v) || /[?&]codigo=([^&#\s]+)/.exec(v);
+          if (m && v.includes('/unirse/')) { nav(`/unirse/${decodeURIComponent(m[1])}`); return; }
+          setCode(m ? decodeURIComponent(m[1]) : v);
+        }} required /></Field>
         {inv && <Notice kind="ok" title="Invitación válida">{inv.instrument ? `Asignación: ${inv.instrument}${inv.voice ? ` · ${inv.voice}` : ''}` : 'Completa tus datos.'}</Notice>}
         <Field label="Nombre y apellidos"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></Field>
         <Field label="Correo electrónico"><input className="input" type="email" value={f.email} readOnly={!!inv?.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></Field>
