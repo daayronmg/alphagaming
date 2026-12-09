@@ -6,6 +6,7 @@ import Layout from './components/Layout';
 import { Spinner } from './components/ui';
 import { Login, Register, Join, Forgot, Reset } from './pages/AuthPages';
 import Home from './pages/Home';
+import PublicForm from './pages/PublicForm';
 
 const Calendar = lazy(() => import('./pages/Calendar'));
 const EventDetail = lazy(() => import('./pages/EventDetail'));
@@ -63,6 +64,8 @@ export default function App() {
     <>
       <Suspense fallback={<Spinner label="Cargando…" />}>
         <Routes>
+          <Route path="/unete" element={<PublicForm kind="ingreso" />} />
+          <Route path="/contratar" element={<PublicForm kind="actuacion" />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Register />} />
           <Route path="/unirse/:code" element={<Join />} />

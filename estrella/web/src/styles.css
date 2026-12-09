@@ -656,3 +656,39 @@ html.solo-route .main { margin: 0 !important; }
 /* Solicitudes de la web pública */
 .sol-data { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; font-size: .92rem; }
 .sol-data > div { display: flex; align-items: center; gap: 6px; }
+
+/* Páginas públicas para las historias de Instagram: /unete y /contratar */
+.pub { min-height: 100vh; background: #0f0a0b; color: #f3ead8; font-family: var(--font-display); }
+.pub-hero { position: relative; isolation: isolate; text-align: center; padding: calc(40px + var(--safe-t)) 20px 70px; }
+.pub-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; filter: saturate(.3) sepia(.3);
+  background: linear-gradient(180deg, rgba(15, 10, 11, .55) 0%, rgba(15, 10, 11, .78) 55%, #0f0a0b 100%),
+    image-set(url('/ensayo-800.webp') 1x, url('/ensayo.webp') 2x) 60% 35% / cover no-repeat, #1a0d10; }
+.pub-logo { width: 76px; height: auto; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .6)); }
+.pub-kicker { margin-top: 12px; font-size: .72rem; letter-spacing: .22em; text-transform: uppercase; color: #e6bf55; opacity: .9; }
+.pub-eyebrow { margin-top: 26px; font-size: .8rem; letter-spacing: .3em; text-transform: uppercase; color: #e6bf55; }
+.pub-hero h1 { margin: 8px auto 12px; max-width: 640px; font-family: 'Anton', 'Bebas Neue', Impact, var(--font-display); font-weight: 400;
+  font-size: clamp(2.6rem, 11vw, 4.6rem); line-height: .98; text-transform: uppercase; letter-spacing: .01em; color: #e8c448; }
+.pub-hero p { max-width: 520px; margin: 0 auto; color: #e9dfcb; opacity: .9; line-height: 1.5; }
+.pub-body { padding: 0 16px 40px; margin-top: -40px; position: relative; }
+.pub-card { width: min(520px, 100%); margin: 0 auto; display: grid; gap: 14px; padding: 22px 18px; border-radius: 16px;
+  background: #1b1315; border: 1px solid rgba(232, 196, 72, .35); box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .9); }
+.pub-card label { display: grid; gap: 6px; font-size: .86rem; color: #d9cdb5; }
+.pub-card input, .pub-card select, .pub-card textarea { width: 100%; font: inherit; font-size: 16px; color: #f6efe0; background: #110b0c;
+  border: 1px solid rgba(232, 196, 72, .25); border-radius: 10px; padding: 11px 12px; }
+.pub-card input:focus, .pub-card select:focus, .pub-card textarea:focus { outline: none; border-color: #e8c448; box-shadow: 0 0 0 3px rgba(232, 196, 72, .2); }
+.pub-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 380px) { .pub-2 { grid-template-columns: 1fr; } }
+.pub-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.pub-btn { margin-top: 4px; padding: 15px; border: 0; border-radius: 12px; background: #e8c448; color: #1a0d10; font: inherit; font-weight: 800;
+  font-size: 1.05rem; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.pub-btn:disabled { opacity: .6; }
+.pub-err { padding: 10px 12px; border-radius: 10px; background: rgba(196, 40, 63, .18); border: 1px solid rgba(196, 40, 63, .5); color: #ffb3bf; font-size: .9rem; }
+.pub-legal { margin: 0; font-size: .75rem; text-align: center; color: #a89c86; }
+.pub-done { text-align: center; justify-items: center; padding: 34px 22px; color: #e8c448; }
+.pub-done h2 { margin: 0; font-family: 'Anton', Impact, var(--font-display); font-weight: 400; font-size: 2.2rem; text-transform: uppercase; }
+.pub-done p { margin: 0; color: #e9dfcb; line-height: 1.5; }
+.pub-motto { margin-top: 8px; font-size: .74rem; letter-spacing: .22em; text-transform: uppercase; color: #e6bf55; }
+.pub-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 16px calc(28px + var(--safe-b));
+  font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; color: #e6bf55; }
+.pub-foot a { color: #d9cdb5; letter-spacing: .05em; text-transform: none; font-size: .85rem; }
+@font-face { font-family: 'Anton'; src: url('/fonts/anton.woff2') format('woff2'); font-weight: 400; font-display: swap; }
