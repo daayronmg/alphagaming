@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import express, { Router } from 'express';
 import { q, one } from '../db.ts';
 import { config } from '../config.ts';
-import { sendMail } from './mail.ts';
+import { sendMail, mailEnabled } from './mail.ts';
 import { hub } from '../realtime.ts';
 import { convokedMembers } from '../routes/events.ts';
 
@@ -167,7 +167,7 @@ function noticeHtml(p: { first: string; kicker: string; title: string; body: str
 
 /** Manda el mismo aviso a una lista de componentes (solo a quien tiene correo real). */
 async function mailUsers(userIds: string[], subject: string, p: { kicker: string; title: string; body: string; button?: { href: string; label: string }; danger?: boolean }) {
-  if (!config.smtpUrl || !userIds.length) return 0;
+  if (!mailEnabled() || !userIds.length) return 0;
   const users = await q<any>(`select name, email from users where id = any($1) and status = 'active'`, [userIds]);
   let sent = 0;
   for (const u of users.filter((x) => realEmail(x.email))) {
