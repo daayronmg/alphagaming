@@ -652,3 +652,63 @@ html.solo-route .main { margin: 0 !important; }
 .offline-card.saved .offline-ico { background: #e7f6ec; color: var(--ok); }
 :root[data-theme="dark"] .offline-ico { background: var(--surface-2); }
 .offline-card .btn { flex: none; }
+
+/* Solicitudes de la web pública */
+.sol-data { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; font-size: .92rem; }
+.sol-data > div { display: flex; align-items: center; gap: 6px; }
+
+/* Páginas públicas para las historias de Instagram (/unete y /contratar), con la estética de los posts:
+   foto del ensayo en sepia con grano y rumbos, escudo y letras en dorado gastado, marco fino de carta antigua. */
+.pub { --oro: #e8c448; --tinta: #efe4cc; position: relative; overflow-x: hidden; min-height: 100vh; color: var(--tinta); font-family: var(--font-display);
+  background: linear-gradient(180deg, rgba(20, 16, 10, .2) 0%, rgba(20, 16, 10, .55) 40%, rgba(16, 13, 9, .94) 75%, #100d09 100%),
+    url('/publico-fondo.webp') 50% 0 / cover no-repeat, #100d09; background-attachment: scroll; }
+.pub::before, .pub::after { content: ''; position: absolute; pointer-events: none; border: 1px solid var(--oro); }
+.pub::before { inset: 12px; border-width: 2px; }
+.pub::after { inset: 18px; opacity: .8; }
+.pub-corner { position: absolute; width: 44px; height: 44px; pointer-events: none; }
+.pub-corner::after { content: ''; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--oro); }
+.pub-corner.tl { top: 12px; left: 12px; border-right: 1px solid var(--oro); border-bottom: 1px solid var(--oro); }
+.pub-corner.tr { top: 12px; right: 12px; border-left: 1px solid var(--oro); border-bottom: 1px solid var(--oro); }
+.pub-corner.bl { bottom: 12px; left: 12px; border-right: 1px solid var(--oro); border-top: 1px solid var(--oro); }
+.pub-corner.br { bottom: 12px; right: 12px; border-left: 1px solid var(--oro); border-top: 1px solid var(--oro); }
+.pub-corner.tl::after, .pub-corner.bl::after { left: 16px; } .pub-corner.tr::after, .pub-corner.br::after { right: 16px; }
+.pub-corner.tl::after, .pub-corner.tr::after { top: 16px; } .pub-corner.bl::after, .pub-corner.br::after { bottom: 16px; }
+.pub-hero { position: relative; text-align: center; padding: calc(44px + var(--safe-t)) 28px 34px; }
+.pub-logo { width: 58px; height: auto; }
+.pub-kicker { margin-top: 12px; font-size: .74rem; font-weight: 700; letter-spacing: .04em; line-height: 1.5; text-transform: uppercase; color: var(--oro); }
+.pub-eyebrow { margin-top: 24vh; font-size: .76rem; font-weight: 600; letter-spacing: .32em; text-transform: uppercase; color: var(--oro); }
+.pub-title { margin: 6px 0 0; padding-top: .14em; font-family: 'Anton', Impact, var(--font-display); font-weight: 400; text-transform: uppercase; line-height: .92;
+  font-size: clamp(4.4rem, 26vw, 9rem); letter-spacing: .005em; color: var(--oro);
+  background: url('/oro-grano.png') 0 0 / 256px; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .7)); }
+.pub-tag { display: flex; align-items: center; justify-content: flex-end; gap: 12px; max-width: 520px; margin: 8px auto 0;
+  font-family: 'Anton', Impact, var(--font-display); font-size: 1.35rem; color: var(--oro); }
+.pub-tag span { flex: 1; height: 1px; background: var(--oro); max-width: 60%; }
+.pub-hero p { max-width: 500px; margin: 20px auto 0; line-height: 1.55; color: var(--tinta); opacity: .92; }
+.pub-body { position: relative; padding: 4px 28px 20px; }
+.pub-card { width: min(520px, 100%); margin: 0 auto; display: grid; gap: 16px; padding: 22px 18px;
+  background: rgba(16, 13, 9, .72); border: 1px solid rgba(232, 196, 72, .55); outline: 1px solid rgba(232, 196, 72, .25); outline-offset: 4px; }
+.pub-card label { display: grid; gap: 4px; font-size: .7rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--oro); }
+.pub-card input, .pub-card select, .pub-card textarea { width: 100%; font: inherit; font-size: 16px; letter-spacing: 0; text-transform: none; font-weight: 400;
+  color: var(--tinta); background: transparent; border: 0; border-bottom: 1px solid rgba(232, 196, 72, .45); border-radius: 0; padding: 8px 2px; }
+.pub-card select { appearance: none; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23e8c448' stroke-width='1.5'/%3E%3C/svg%3E") right 4px center no-repeat; }
+.pub-card select option { color: #111; }
+.pub-card textarea { border: 1px solid rgba(232, 196, 72, .45); padding: 8px; resize: vertical; }
+.pub-card input:focus, .pub-card select:focus, .pub-card textarea:focus { outline: none; border-color: var(--oro); }
+.pub-card input::-webkit-calendar-picker-indicator { filter: invert(.8) sepia(1) saturate(4); }
+.pub-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 380px) { .pub-2 { grid-template-columns: 1fr; } }
+.pub-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.pub-btn { margin-top: 6px; padding: 14px; border: 0; background: url('/oro-grano.png') 0 0 / 256px, var(--oro); color: #14100a; cursor: pointer;
+  font-family: 'Anton', Impact, var(--font-display); font-size: 1.35rem; letter-spacing: .06em; text-transform: uppercase; }
+.pub-btn:disabled { opacity: .6; }
+.pub-err { padding: 10px 12px; border: 1px solid rgba(232, 120, 72, .6); color: #ffc9a8; font-size: .9rem; }
+.pub-legal { margin: 0; font-size: .72rem; text-align: center; color: #b3a58a; }
+.pub-done { text-align: center; justify-items: center; padding: 34px 22px; color: var(--oro); }
+.pub-done .pub-title { font-size: 4rem; }
+.pub-done p { margin: 0; color: var(--tinta); line-height: 1.55; }
+.pub-motto { margin-top: 8px; font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--oro); }
+.pub-foot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 28px calc(44px + var(--safe-b));
+  font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--oro); }
+.pub-foot a { color: var(--oro); font-weight: 500; font-size: .72rem; letter-spacing: .02em; text-transform: none; opacity: .85; }
+@font-face { font-family: 'Anton'; src: url('/fonts/anton.woff2') format('woff2'); font-weight: 400; font-display: swap; }
