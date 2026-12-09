@@ -92,15 +92,18 @@ export default function PlayMarcha({ marchaId, embedded }: { marchaId?: string; 
   const published = ((m.data?.scores ?? []) as any[]).filter((x) => x.published_version_id);
   const scoreId = (voice ?? m.data?.mine?.score?.id ?? (!m.data?.mine?.assignment ? published[0]?.id : undefined)) as string | undefined;
   const score = useLoad(() => (scoreId ? get(`/scores/${scoreId}?light=1`) : Promise.resolve(null)), [scoreId]);
-  // la partitura original (PDF o foto) de tu parte, con su mapa de compases para seguir la música
-  const partId = m.data?.mine?.part?.id as string | undefined;
+  // la partitura original (PDF o foto) de la voz que se escucha, con su mapa de compases para seguir la música:
+  // la tuya o, si eliges otra voz (o no tienes asignación), la de esa voz. Siempre el original, nunca redibujada.
+  const selScore = published.find((p) => p.id === scoreId);
+  const shownPart = (scoreId && scoreId !== m.data?.mine?.score?.id ? selScore?.part : (m.data?.mine?.part ?? selScore?.part)) ?? null;
+  const partId = shownPart?.id as string | undefined;
   const partInfo = useLoad(() => (partId ? get(`/library/parts/${partId}`) : Promise.resolve(null)), [partId]);
   // la partitura es siempre la original, tal cual: no hay ninguna opción que la redibuje
   useEffect(() => { try { localStorage.removeItem('estrella.view'); } catch { /* */ } }, []);
   // colores de las notas (en línea rojo, en espacio azul): de serie sí; se pueden quitar
   const [colors, setColors] = useState(() => { try { return localStorage.getItem('estrella.colors') !== '0'; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem('estrella.colors', colors ? '1' : '0'); } catch { /* */ } }, [colors]);
-  const partFile = m.data?.mine?.part as any;
+  const partFile = shownPart as any;
   const marks = useLoad(() => (partFile && partFile.file_kind !== 'image'
     ? noteheadMarksFromPdf(`/api/files/${partFile.file_id}`, partFile.page_from ? [partFile.page_from, partFile.page_to] : null).catch(() => null)
     : Promise.resolve(null)), [partFile?.id]);
@@ -177,9 +180,8 @@ export default function PlayMarcha({ marchaId, embedded }: { marchaId?: string; 
   // corneta de llaves Do/Reb: debajo de cada nota, la posición (| Do, — Reb)
   const cornet = /corneta/i.test(published.find((p) => p.id === scoreId)?.label ?? mine.assignment?.instrument ?? '');
   const review: number[] = score.data?.review_measures ?? [];
-  // el original solo corresponde a tu voz (si la dirección escucha otra voz, se ve la redibujada)
-  // (solo sin original —p. ej. otra voz que escucha la dirección— se dibuja a partir de las notas)
-  const showOriginal = !!mine.part && (!voice || scoreId === mine.score?.id);
+  // se ve siempre el PDF original de la voz elegida; solo si una voz no tuviera original se dibujaría a partir de las notas
+  const showOriginal = !!shownPart;
   const map = (partInfo.data?.measures_map ?? []) as MeasureBox[];
   const curBox = measure != null ? map.find((b) => b.measure === measure) : undefined;
   const heads = showOriginal && doc && pdfNotes.data?.heads.length ? followHeads(pdfNotes.data, doc, cornet) : null;
@@ -187,9 +189,9 @@ export default function PlayMarcha({ marchaId, embedded }: { marchaId?: string; 
   if (!playing) lastHead.current = null;
   else if (noteId && heads?.some((h) => h.id === noteId)) lastHead.current = noteId;
   const shownHead = playing ? lastHead.current : null;
-  const original = mine.part && (
-    <ScoreCanvas url={fileUrl(mine.part.file_id)} range={mine.part.page_from ? [mine.part.page_from, mine.part.page_to] : null}
-      kind={mine.part.file_kind === 'image' ? 'image' : 'pdf'} zoom={land ? 1 : size} trim tool="none" color="#000" width={3} symbol=""
+  const original = shownPart && (
+    <ScoreCanvas key={shownPart.id} url={fileUrl(shownPart.file_id)} range={shownPart.page_from ? [shownPart.page_from, shownPart.page_to] : null}
+      kind={shownPart.file_kind === 'image' ? 'image' : 'pdf'} zoom={land ? 1 : size} trim tool="none" color="#000" width={3} symbol=""
       annotations={[]} measureMap={map} highlights={curBox ? [{ ...curBox, variant: 'current' }] : []} tint={colors ? (marks.data?.length ? marks.data : heads?.filter((h) => h.line != null) as any) ?? null : null}
       heads={heads} names={origNames} playingId={shownHead} />
   );

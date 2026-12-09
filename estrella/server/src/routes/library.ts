@@ -130,7 +130,10 @@ libraryRouter.get('/marchas/:id', h(async (req, res) => {
 libraryRouter.get('/marchas/:id/play', h(async (req, res) => {
   const [m, scores, recordings, mine] = await Promise.all([
     one<any>('select id, title, composer, is_demo, how_url, (owner_id is not null) as private from marchas where id = $1', [req.params.id]),
-    q(`select s.id, s.label, s.instrument_id, s.voice_id, s.published_version_id, (s.draft is not null) as has_draft from scores s
+    // cada voz con su partitura original (PDF o foto): es lo que se enseña, nunca una versión redibujada
+    q(`select s.id, s.label, s.instrument_id, s.voice_id, s.published_version_id, (s.draft is not null) as has_draft,
+       case when p.id is null then null else json_build_object('id', p.id, 'file_id', p.file_id, 'file_kind', f.kind, 'page_from', p.page_from, 'page_to', p.page_to) end as part
+       from scores s left join parts p on p.id = s.part_id and p.active left join files f on f.id = p.file_id
        left join instruments i on i.id = s.instrument_id left join voices v on v.id = s.voice_id where s.marcha_id = $1 order by i.sort, v.sort`, [req.params.id]),
     q(`select r.id, r.file_id, r.label, r.kind from recordings r where r.marcha_id = $1 order by r.created_at`, [req.params.id]),
     resolvePart(req.user!.id, req.params.id),

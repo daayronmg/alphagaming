@@ -180,7 +180,7 @@ function Console({ id }: { id: string }) {
               <button className={`btn lg ${s.follow ? 'on' : ''}`} onClick={() => cmd({ type: 'follow', on: !s.follow })} title="Lleva a los músicos al compás que se trabaja"><Navigation size={18} /> Seguimiento</button>
               <button className={`btn lg ${s.silent ? 'on' : ''}`} onClick={() => cmd({ type: 'silent', on: !s.silent })} title="Silenciar notificaciones no urgentes">{s.silent ? <BellOff size={18} /> : <Bell size={18} />} Silencio</button>
               <button className={`btn lg ${s.showAnnotations ? 'on' : ''}`} onClick={() => cmd({ type: 'annotations', on: !s.showAnnotations })}>{s.showAnnotations ? <Eye size={18} /> : <EyeOff size={18} />} Anotaciones</button>
-              <select className="input" style={{ width: 'auto' }} value={s.view} onChange={(e) => cmd({ type: 'view', view: e.target.value })} aria-label="Cambiar partitura"><option value="auto">Partitura: automática</option><option value="pdf">Partitura: PDF original</option><option value="score">Partitura: editable</option></select>
+              <select className="input" style={{ width: 'auto' }} value={s.view} onChange={(e) => cmd({ type: 'view', view: e.target.value })} aria-label="Cambiar partitura"><option value="auto">Partitura: automática</option><option value="pdf">Partitura: PDF original</option></select>
             </div>
           </div>
 
