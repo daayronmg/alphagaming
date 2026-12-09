@@ -49,7 +49,7 @@ export default function PublicForm({ kind }: { kind: Kind }) {
   return (
     <div className="pub">
       <header className="pub-hero">
-        <img src="/escudo-oro.png" alt="Escudo de la Banda Estrella" className="pub-logo" />
+        <img src="/escudo-oro2.png" alt="Escudo de la Banda Estrella" className="pub-logo" />
         <div className="pub-kicker">Banda de Cornetas y Tambores<br />Estrella / Málaga /</div>
         <div className="pub-eyebrow">{t.eyebrow}</div>
         <h1 className="pub-title" style={{ fontSize: `min(9rem, calc((100vw - 64px) / ${(t.title.length * 0.5).toFixed(2)}))` }}>{t.title}</h1>
