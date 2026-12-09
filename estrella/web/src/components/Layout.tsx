@@ -190,7 +190,7 @@ export default function Layout() {
         <NavLink to="/biblioteca" className={({ isActive }) => (isActive ? 'active' : '')} aria-label="Marchas"><Music size={24} /><span>Marchas</span></NavLink>
         <NavLink to="/" end className={({ isActive }) => `nav-home ${isActive ? 'active' : ''}`} aria-label="Inicio"><img src={logoUrl(branding)} alt="" /><span>Inicio</span></NavLink>
         <NavLink to="/avisos" className={({ isActive }) => (isActive ? 'active' : '')} aria-label="Avisos"><Bell size={24} />{unread > 0 && <span className="dot" />}<span>Avisos</span></NavLink>
-        <button onClick={() => setMore(true)} aria-label="Perfil y más opciones" className={more ? 'active' : ''}><UserRound size={24} />{doubtCount > 0 && <span className="dot" />}<span>Más</span></button>
+        <button onClick={() => setMore(true)} aria-label="Perfil y más opciones" className={more ? 'active' : ''}>{me.photo_file_id ? <span className="nav-avatar"><img src={fileUrl(me.photo_file_id)} alt="" /></span> : <UserRound size={24} />}{doubtCount > 0 && <span className="dot" />}<span>Más</span></button>
       </nav>
       {loc.pathname === '/' && !live && <PasskeyOffer />}
       {(loc.pathname === '/' || loc.pathname === '/calendario') && !live && <PushOffer />}
