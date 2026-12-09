@@ -652,3 +652,7 @@ html.solo-route .main { margin: 0 !important; }
 .offline-card.saved .offline-ico { background: #e7f6ec; color: var(--ok); }
 :root[data-theme="dark"] .offline-ico { background: var(--surface-2); }
 .offline-card .btn { flex: none; }
+
+/* Solicitudes de la web pública */
+.sol-data { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; font-size: .92rem; }
+.sol-data > div { display: flex; align-items: center; gap: 6px; }

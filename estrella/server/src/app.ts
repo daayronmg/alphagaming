@@ -27,6 +27,7 @@ import { academyRouter } from './routes/academy.ts';
 import { assistantRouter } from './routes/assistant.ts';
 import { statsRouter } from './routes/stats.ts';
 import { inventoryRouter } from './routes/inventory.ts';
+import { publicRouter, solicitudesRouter } from './routes/solicitudes.ts';
 
 export function createApp() {
   const app = express();
@@ -74,6 +75,8 @@ export function createApp() {
   app.use('/api/stats', statsRouter);
   app.use('/api/inventory', inventoryRouter);
   app.use('/api/logros', achievementsRouter);
+  app.use('/api/publico', publicRouter);
+  app.use('/api/solicitudes', solicitudesRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Ruta no encontrada.' }));
 
   // Interfaz compilada (producción): un solo servidor para API, WebSocket y PWA

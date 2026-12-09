@@ -514,3 +514,22 @@ test('logros: se ganan con la asistencia oficial y la dirección los ve; un comp
   const b = await login('componente.b@estrella.demo');
   assert.equal((await b(`/logros/${uid}`)).status, 403);
 });
+
+test('web pública: cualquiera envía una solicitud sin cuenta; solo la dirección la ve', async () => {
+  const send = (body: unknown) => fetch(`${base}/publico/solicitudes`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-estrella': '1' }, body: JSON.stringify(body) });
+  assert.equal((await send({ kind: 'actuacion', name: 'Hermandad de prueba' })).status, 400); // sin teléfono ni correo
+  assert.equal((await send({ kind: 'actuacion', name: 'Hermandad de prueba', phone: '600 00 00 00', data: { fecha: '2027-03-21', lugar: 'Málaga' }, message: 'Procesión' })).status, 200);
+  assert.equal((await send({ kind: 'ingreso', name: 'Robot', email: 'x@y.es', web: 'spam' })).status, 200); // campo trampa: no se guarda
+  assert.equal((await fetch(`${base}/solicitudes`)).status, 401);
+  const member = await login('componente.a@estrella.demo');
+  assert.equal((await member('/solicitudes')).status, 403);
+  const emilio = await login('emilio@estrella.demo');
+  const list = await emilio('/solicitudes');
+  assert.equal(list.status, 200);
+  assert.equal(list.data.length, 1);
+  assert.equal(list.data[0].data.lugar, 'Málaga');
+  assert.equal((await emilio('/solicitudes/pendientes')).data.count, 1);
+  const upd = await emilio(`/solicitudes/${list.data[0].id}`, 'PATCH', { status: 'en_curso', note: 'Llamar el lunes' });
+  assert.equal(upd.data.status, 'en_curso');
+  assert.equal((await emilio('/solicitudes/pendientes')).data.count, 0);
+});

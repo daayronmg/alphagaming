@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   Home, CalendarDays, Library, Radio, Megaphone, MessageCircleQuestion, GraduationCap, Bot, Users, BarChart3,
-  Settings, Shield, Package, LogOut, Moon, Sun, Wifi, WifiOff, RefreshCw, Siren, CloudUpload, Baton, Music, Bell, UserRound, Trophy,
+  Settings, Shield, Package, LogOut, Moon, Sun, Wifi, WifiOff, RefreshCw, Siren, CloudUpload, Baton, Music, Bell, UserRound, Trophy, Inbox,
 } from './icons';
 import { useAuth } from '../lib/auth';
 import { rt, useConn, useRealtime } from '../lib/realtime';
@@ -48,10 +48,12 @@ export default function Layout() {
   const [live, setLive] = useState<any | null>(null);
   const [doubtCount, setDoubtCount] = useState(0);
   const [unread, setUnread] = useState(0);
+  const [solCount, setSolCount] = useState(0);
   const [more, setMore] = useState(false);
   const followed = useRef<string | null>(null);
   const director = can('live.direct');
   const manageDoubts = can('scores.publish') || canSection('doubts');
+  const seeRequests = me?.role === 'director' || can('members.manage');
 
   const loadSide = async () => {
     try {
@@ -68,8 +70,13 @@ export default function Layout() {
         nav(loc.pathname === '/directo' ? `/directo/${l[0].id}` : '/en-directo');
       }
     } catch { /* */ }
+    if (seeRequests) get('/solicitudes/pendientes').then((c) => setSolCount(c.count)).catch(() => {});
     if (manageDoubts) get('/doubts/counts').then((c) => setDoubtCount(c.nueva + c.pendiente)).catch(() => {});
   };
+  useEffect(() => {
+    const f = (e: Event) => setSolCount((e as CustomEvent<number>).detail);
+    window.addEventListener('estrella:solicitudes', f); return () => window.removeEventListener('estrella:solicitudes', f);
+  }, []);
   useEffect(() => { loadSide(); }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useRealtime((m) => {
@@ -93,9 +100,10 @@ export default function Layout() {
       case 'live:ended': setLive(null); break;
       case 'doubt:new': if (manageDoubts) { setDoubtCount((n) => n + 1); if (!prefs.mute_non_urgent) toast({ kind: 'info', title: `Duda de ${m.doubt.author_name}`, text: `${m.doubt.marcha_title}: ${m.doubt.text}` }); } break;
       case 'doubt:reply': if (m.reply.author_id !== me?.id) toast({ kind: 'ok', title: 'Respuesta a tu duda', text: m.reply.text || 'Nueva respuesta (audio o dibujo)' }); break;
+      case 'solicitud': if (seeRequests) { setSolCount((n) => n + 1); toast({ kind: 'info', title: m.solicitud.kind === 'actuacion' ? 'Nueva petición de actuación' : 'Alguien quiere entrar en la banda', text: m.solicitud.name }); } break;
       case 'reconnected': loadSide(); break;
     }
-  }, [prefs, director, manageDoubts, me?.id]);
+  }, [prefs, director, manageDoubts, seeRequests, me?.id]);
 
   if (!me) return null;
   const appName = branding.appName ?? 'ESTRELLA';
@@ -110,6 +118,7 @@ export default function Layout() {
     { to: '/academia', label: 'Academia', icon: <GraduationCap size={19} />, group: 'Más' },
     { to: '/asistente', label: 'Asistente', icon: <Bot size={19} />, group: 'Más' },
     { to: '/direccion', label: 'Panel de dirección', icon: <Baton size={19} />, show: director, group: 'Dirección' },
+    { to: '/solicitudes', label: 'Solicitudes', icon: <Inbox size={19} />, show: seeRequests, count: solCount, group: 'Dirección' },
     { to: '/componentes', label: 'Componentes', icon: <Users size={19} />, show: isStaff || can('members.manage'), group: 'Dirección' },
     { to: '/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={19} />, show: can('stats.view') || canSection('attendance'), group: 'Dirección' },
     { to: '/inventario', label: 'Material y uniformidad', icon: <Package size={19} />, group: 'Dirección', show: isStaff },

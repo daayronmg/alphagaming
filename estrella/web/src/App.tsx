@@ -37,6 +37,7 @@ const Admin = lazy(() => import('./pages/Admin'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const Checkin = lazy(() => import('./pages/Checkin'));
 const AchievementsPage = lazy(() => import('./pages/Achievements'));
+const Requests = lazy(() => import('./pages/Requests'));
 
 function UpdatePrompt() {
   const { needRefresh: [need], updateServiceWorker } = useRegisterSW({ onRegisteredSW() {} });
@@ -102,6 +103,7 @@ export default function App() {
             <Route path="admin" element={<Admin />} />
             <Route path="ajustes" element={<SettingsPage />} />
             <Route path="logros" element={<AchievementsPage />} />
+            <Route path="solicitudes" element={<Requests />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
