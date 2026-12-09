@@ -10,7 +10,7 @@ import { q, one, tx } from '../db.ts';
 import { storeFile } from './files.ts';
 import { detectBook, type PageText } from '../../../shared/book.ts';
 import { shapesFromOperatorList, transcribe, type PageShapes } from '../../../shared/pdfMusic.ts';
-import { validateScore } from '../../../shared/music.ts';
+import { validateScore, type ScoreDoc } from '../../../shared/music.ts';
 
 const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../libretos');
 
@@ -53,9 +53,11 @@ export async function importBundledBooks() {
     if (b.voice && !voice) { console.warn(`[libretos] No existe la voz «${b.voice}»: se omite ${b.file}.`); continue; }
     // ya cargado (por esta tarea o a mano desde «Importar libreto»)
     const done = await one('select 1 from audit_log where action = $1 and entity = $2 and data->>\'file\' = $3 limit 1', ['import_book', 'library', b.file]);
-    if (done) continue;
-    const loaded = await one(`select 1 from parts p join marchas m on m.id = p.marcha_id where p.active and not m.is_demo and p.instrument_id = $1 and p.voice_id is not distinct from $2 limit 1`, [inst.id, voice?.id ?? null]);
-    if (loaded) continue;
+    const loaded = done || await one(`select 1 from parts p join marchas m on m.id = p.marcha_id where p.active and not m.is_demo and p.instrument_id = $1 and p.voice_id is not distinct from $2 limit 1`, [inst.id, voice?.id ?? null]);
+    if (loaded) {
+      try { await refreshReadings(b, file, inst); } catch (e) { console.error(`[libretos] ${b.file}: no se pudo revisar la lectura`, e); }
+      continue;
+    }
     const buf = fs.readFileSync(file);
     const t0 = Date.now();
     const { texts, shapes } = await readPdf(buf);
@@ -91,4 +93,51 @@ export async function importBundledBooks() {
     });
     console.log(`[libretos] ${b.file}: ${entries.length} marchas cargadas, ${notes} con notas (${Math.round((Date.now() - t0) / 1000)} s).`);
   }
+}
+
+const AUTO = 'Notas leídas automáticamente del PDF';
+const REVISED = 'Lectura revisada compás a compás contra el PDF original';
+
+function measureSigs(d: ScoreDoc) {
+  return d.measures.map((m) => JSON.stringify([m.n, m.volta ?? 0, !!m.repeatStart, !!m.repeatEnd,
+    m.notes.map((n) => [n.rest ? 'r' : `${n.step}${n.alter ?? 0}${n.octave}`, n.dur, n.dots ?? 0, !!n.tie, !!n.triplet])]));
+}
+
+/**
+ * Cuando mejora el lector de partituras, las marchas del libreto que nadie ha tocado a mano se vuelven a leer:
+ * si la lectura nueva cambia algo, se publica como versión nueva (la anterior queda en el historial).
+ * Nunca toca una partitura con versiones hechas a mano o con un borrador sin publicar.
+ */
+async function refreshReadings(b: Book, file: string, inst: { transposition: number | null }) {
+  const rows = await q<any>(`select s.id, s.marcha_id, s.label, s.draft, s.published_version_id, v.content, v.author_id, p.page_from, p.page_to, m.title
+    from scores s join parts p on p.id = s.part_id and p.active join files f on f.id = p.file_id join marchas m on m.id = s.marcha_id
+    join score_versions v on v.id = s.published_version_id
+    where s.source = 'pdf' and f.original_name = $1
+      and not exists (select 1 from score_versions o where o.score_id = s.id and o.description not like $2 and o.description <> $3)`, [b.file, `${AUTO}%`, REVISED]);
+  const todo = rows.filter((r) => JSON.stringify(r.draft) === JSON.stringify(r.content));
+  if (!todo.length) return;
+  const { shapes } = await readPdf(fs.readFileSync(file));
+  let n = 0;
+  for (const r of todo) {
+    const t = transcribe(shapes.slice(r.page_from - 1, r.page_to), { title: r.title, transposition: inst.transposition ?? 0 });
+    if (!t.notes || validateScore(t.doc)) continue;
+    const doc = { ...t.doc, title: r.title } as ScoreDoc;
+    const a = measureSigs(r.content), c = measureSigs(doc);
+    if (a.join() === c.join() && r.content.key === doc.key && String(r.content.time) === String(doc.time)) continue;
+    const old = new Set(a);
+    const changes = doc.measures.filter((m, i) => !old.has(c[i])).map((m) => ({ measure: m.n, kind: 'modificado', detail: `Compás ${m.n} corregido según el PDF original` }));
+    await tx(async (cx) => {
+      const s = await one<any>('select published_version_id, draft from scores where id = $1 for update', [r.id], cx);
+      if (s.published_version_id !== r.published_version_id || JSON.stringify(s.draft) !== JSON.stringify(r.content)) return; // alguien lo ha tocado entretanto
+      const last = await one<any>('select max(number) as n from score_versions where score_id = $1', [r.id], cx);
+      const v = await one<any>(`insert into score_versions(score_id, number, content, author_id, description, changes, parent_version_id) values ($1,$2,$3,$4,$5,$6,$7) returning id, number`,
+        [r.id, last.n + 1, JSON.stringify(doc), r.author_id, REVISED, JSON.stringify(changes), r.published_version_id], cx);
+      await q('update scores set published_version_id = $2, draft = $3, draft_rev = draft_rev + 1, needs_review = $4, review_measures = $5 where id = $1',
+        [r.id, v.id, JSON.stringify(doc), t.review.length > 0, t.review], cx);
+      await q('insert into marcha_changes(marcha_id, user_id, summary, diff) values ($1,$2,$3,$4)',
+        [r.marcha_id, r.author_id, `Partitura «${r.label}» publicada: versión ${v.number} — ${REVISED}`, JSON.stringify(changes)], cx);
+    });
+    n++;
+  }
+  console.log(`[libretos] ${b.file}: ${n} lecturas actualizadas con el lector revisado.`);
 }
