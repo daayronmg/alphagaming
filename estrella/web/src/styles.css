@@ -578,8 +578,13 @@ button.march-row { width: 100%; background: none; border: 0; border-bottom: 1px 
 .mode-pill { border: 0; border-radius: 999px; padding: 6px 12px; background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); font: inherit; font-weight: 700; font-size: .78rem; cursor: pointer; }
 /* marcha fuera del ensayo: igual que en el ensayo, sin cabecera ni menú abajo */
 .app:has(.solo-play) .topbar, .app:has(.solo-play) .bottom-nav { display: none !important; }
-.solo-play { padding-top: calc(6px + var(--safe-t)); }
-.solo-top { display: flex; align-items: center; gap: 4px; margin: 0 -6px -4px; }
+.solo-play { padding-top: 0; }
+/* barra de volver siempre visible: fija arriba y por debajo de la hora / notch del móvil */
+.solo-top { display: flex; align-items: center; gap: 4px; margin: 0 -16px -4px; position: sticky; top: 0; z-index: 40;
+  padding: calc(6px + var(--safe-t)) 10px 6px; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.solo-play.wide .solo-top { margin-left: -10px; margin-right: -10px; }
+.solo-top > .btn.icon:first-child { min-width: 46px; min-height: 46px; }
 .solo-play { padding-left: 16px; padding-right: 16px; max-width: 900px; width: 100%; margin: 0 auto; }
 .offline-dl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .offline-dl .xs { display: inline-flex; align-items: center; gap: 4px; }
