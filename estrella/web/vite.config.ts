@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'prompt', // se instala sola desde App.tsx (UpdatePrompt), sin botón,
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'ESTRELLA',

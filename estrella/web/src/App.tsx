@@ -40,13 +40,27 @@ const Checkin = lazy(() => import('./pages/Checkin'));
 const AchievementsPage = lazy(() => import('./pages/Achievements'));
 const Requests = lazy(() => import('./pages/Requests'));
 
+/** Actualización automática: en cuanto hay versión nueva se instala sola, sin botones.
+ *  Si estás tocando o en un ensayo en directo, espera a que salgas de esa pantalla o cierres la app. */
 function UpdatePrompt() {
-  const { needRefresh: [need], updateServiceWorker } = useRegisterSW({ onRegisteredSW() {} });
-  if (!need) return null;
-  return (
-    <div className="toasts"><div className="toast ok"><div className="stack sm"><strong>Nueva versión disponible</strong>
-      <button className="btn sm primary" onClick={() => updateServiceWorker(true)}>Actualizar</button></div></div></div>
-  );
+  const loc = useLocation();
+  const { needRefresh: [need], updateServiceWorker } = useRegisterSW({
+    onRegisteredSW(_url, reg) {
+      if (!reg) return;
+      const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      setInterval(check, 15 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    },
+  });
+  const busy = /^\/(tocar|directo|direccion|en-directo|dirigir|partitura|score)(\/|$)/.test(loc.pathname);
+  useEffect(() => {
+    if (!need) return;
+    if (!busy || document.visibilityState === 'hidden') { updateServiceWorker(true); return; }
+    const onHide = () => { if (document.visibilityState === 'hidden') updateServiceWorker(true); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [need, busy]); // eslint-disable-line
+  return null;
 }
 
 function Private() {
