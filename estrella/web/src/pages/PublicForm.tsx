@@ -4,22 +4,20 @@
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { post } from '../lib/api';
-import { useAuth } from '../lib/auth';
-import { logoUrl } from '../components/Layout';
 import { CheckCircle2 } from '../components/icons';
 
 type Kind = 'ingreso' | 'actuacion';
 const INSTRUMENTOS = ['Corneta', 'Trompeta', 'Trombón', 'Bombardino', 'Tuba', 'Caja', 'Bombo', 'Platos', 'Otro', 'Aún no lo sé'];
 const EXPERIENCIA = ['No he tocado nunca', 'Sé algo de música', 'He tocado en otra banda', 'Toco en otra banda ahora'];
 const ACTOS = ['Procesión / salida procesional', 'Traslado', 'Concierto', 'Certamen', 'Pregón o acto de hermandad', 'Boda u otro acto', 'Otro'];
-const TXT: Record<Kind, { eyebrow: string; title: string; sub: string; ok: string; btn: string }> = {
+const TXT: Record<Kind, { eyebrow: string; title: string; tag: string; sub: string; ok: string; btn: string }> = {
   ingreso: {
-    eyebrow: 'Únete a la banda', title: 'Quiero entrar en la Estrella',
+    eyebrow: 'Quiero entrar en la banda', title: 'Únete', tag: '#desdeDENTRO',
     sub: 'No hace falta experiencia: te enseñamos desde cero. Déjanos tus datos y te escribimos para que vengas a conocernos a un ensayo.',
     ok: 'Te escribiremos muy pronto para que vengas a un ensayo. ¡Bienvenido a bordo!', btn: 'Quiero entrar',
   },
   actuacion: {
-    eyebrow: 'Contratación', title: 'Contrata a la Banda Estrella',
+    eyebrow: 'Contrata a la banda', title: 'Actuaciones', tag: '#bandaESTRELLA',
     sub: 'Procesiones, traslados, conciertos, certámenes y actos. Cuéntanos qué necesitas y te enviamos disponibilidad y condiciones.',
     ok: 'Hemos recibido tu petición. La dirección de la banda se pondrá en contacto contigo lo antes posible.', btn: 'Enviar petición',
   },
@@ -27,14 +25,13 @@ const TXT: Record<Kind, { eyebrow: string; title: string; sub: string; ok: strin
 const fmtDate = (iso: string) => (iso ? iso.split('-').reverse().join('/') : '');
 
 export default function PublicForm({ kind }: { kind: Kind }) {
-  const { branding } = useAuth();
   const t = TXT[kind];
   const [f, setF] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  useEffect(() => { document.title = `${t.title} · Banda Estrella`; return () => { document.title = 'ESTRELLA'; }; }, [t.title]);
+  useEffect(() => { document.title = `${t.eyebrow} · Banda Estrella`; return () => { document.title = 'ESTRELLA'; }; }, [t.title]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setErr('');
@@ -52,17 +49,18 @@ export default function PublicForm({ kind }: { kind: Kind }) {
   return (
     <div className="pub">
       <header className="pub-hero">
-        <img src={logoUrl(branding)} alt="Escudo de la Banda Estrella" className="pub-logo" />
-        <div className="pub-kicker">Banda de Cornetas y Tambores · Estrella · Málaga</div>
+        <img src="/escudo-oro.png" alt="Escudo de la Banda Estrella" className="pub-logo" />
+        <div className="pub-kicker">Banda de Cornetas y Tambores<br />Estrella / Málaga /</div>
         <div className="pub-eyebrow">{t.eyebrow}</div>
-        <h1>{t.title}</h1>
+        <h1 className="pub-title" style={{ fontSize: `min(9rem, calc((100vw - 64px) / ${(t.title.length * 0.5).toFixed(2)}))` }}>{t.title}</h1>
+        <div className="pub-tag"><span />{t.tag}</div>
         <p>{t.sub}</p>
       </header>
       <main className="pub-body">
         {done ? (
           <div className="pub-card pub-done">
             <CheckCircle2 size={44} />
-            <h2>¡Recibido!</h2>
+            <h2 className="pub-title">Recibido</h2>
             <p>{t.ok}</p>
             <div className="pub-motto">El galeón sigue navegando</div>
           </div>
@@ -101,6 +99,7 @@ export default function PublicForm({ kind }: { kind: Kind }) {
           </form>
         )}
       </main>
+      <i className="pub-corner tl" /><i className="pub-corner tr" /><i className="pub-corner bl" /><i className="pub-corner br" />
       <footer className="pub-foot">
         <span>El galeón sigue navegando</span>
         <a href="https://instagram.com/bctestrellamlg" target="_blank" rel="noreferrer">@bctestrellamlg</a>
