@@ -746,3 +746,13 @@ html.solo-route .main { margin: 0 !important; }
 .auth-pub .auth-public-btn { border-radius: 0; background: rgba(16, 13, 9, .6); border-color: rgba(232, 196, 72, .5); color: var(--text); }
 .auth-pub .auth-public-btn strong { font-family: 'Anton', Impact, var(--font-display); font-weight: 400; font-size: 1.1rem; letter-spacing: .03em; text-transform: uppercase; color: var(--gold); }
 .auth-pub .auth-public-btn:hover { background: rgba(232, 196, 72, .1); }
+/* Toque burdeos (color de la banda) sobre el dorado: botón principal como un galón de uniforme */
+.auth-pub { --burdeos: #6e1022; }
+.auth-pub .pub-eyebrow { margin-top: 7vh; }
+.auth-pub .btn { font-family: 'Anton', Impact, var(--font-display); font-weight: 400; font-size: 1.2rem; letter-spacing: .06em; text-transform: uppercase; }
+.auth-pub .btn.primary { background: linear-gradient(180deg, #7d1428 0%, var(--burdeos) 55%, #560b1a 100%); color: var(--gold);
+  border: 1px solid var(--gold); outline: 1px solid rgba(232, 196, 72, .45); outline-offset: -5px; text-shadow: 0 1px 0 rgba(0, 0, 0, .4); }
+.auth-pub .btn.primary:hover { opacity: 1; filter: brightness(1.12); }
+.auth-pub .pub-corner::after { background: #a3192f; box-shadow: 0 0 0 1px var(--gold); }
+.auth-pub .pub-tag span { background: linear-gradient(90deg, transparent, var(--gold)); }
+.auth-pub .auth-public-btn svg { color: #c23a52; }
