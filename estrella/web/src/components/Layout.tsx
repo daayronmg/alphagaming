@@ -186,11 +186,11 @@ export default function Layout() {
         <Outlet />
       </div>
       <nav className="bottom-nav">
-        <NavLink to="/calendario" className={({ isActive }) => (isActive ? 'active' : '')} aria-label="Agenda"><CalendarDays size={26} /></NavLink>
-        <NavLink to="/biblioteca" className={({ isActive }) => (isActive ? 'active' : '')} aria-label="Marchas"><Music size={26} /></NavLink>
-        <NavLink to="/" end className={({ isActive }) => `nav-home ${isActive ? 'active' : ''}`} aria-label="Inicio"><img src={logoUrl(branding)} alt="" /></NavLink>
-        <NavLink to="/avisos" className={({ isActive }) => (isActive ? 'active' : '')} aria-label="Avisos"><Bell size={26} />{unread > 0 && <span className="dot" />}</NavLink>
-        <button onClick={() => setMore(true)} aria-label="Perfil y más opciones" className={more ? 'active' : ''}><UserRound size={26} />{doubtCount > 0 && <span className="dot" />}</button>
+        <NavLink to="/calendario" className={({ isActive }) => (isActive ? 'active' : '')} aria-label="Agenda"><CalendarDays size={24} /><span>Agenda</span></NavLink>
+        <NavLink to="/biblioteca" className={({ isActive }) => (isActive ? 'active' : '')} aria-label="Marchas"><Music size={24} /><span>Marchas</span></NavLink>
+        <NavLink to="/" end className={({ isActive }) => `nav-home ${isActive ? 'active' : ''}`} aria-label="Inicio"><img src={logoUrl(branding)} alt="" /><span>Inicio</span></NavLink>
+        <NavLink to="/avisos" className={({ isActive }) => (isActive ? 'active' : '')} aria-label="Avisos"><Bell size={24} />{unread > 0 && <span className="dot" />}<span>Avisos</span></NavLink>
+        <button onClick={() => setMore(true)} aria-label="Perfil y más opciones" className={more ? 'active' : ''}><UserRound size={24} />{doubtCount > 0 && <span className="dot" />}<span>Más</span></button>
       </nav>
       {loc.pathname === '/' && !live && <PasskeyOffer />}
       {(loc.pathname === '/' || loc.pathname === '/calendario') && !live && <PushOffer />}

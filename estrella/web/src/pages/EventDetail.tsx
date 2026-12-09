@@ -106,22 +106,21 @@ export default function EventDetail() {
                 <div className="row" style={{ gap: 6 }}>{Object.entries(ATT_LABEL).map(([k, v]) => <span key={k} className="badge">{v}: {counts[k] ?? 0}</span>)}</div>
                 <div className="row">
                   <button className="btn sm" onClick={() => setQr(true)}><QrCode size={15} /> Registro por QR</button>
-                  <button className="btn sm" onClick={() => markAll('presente')}>Pendientes → presente</button>
+                  <button className="btn sm primary" onClick={() => markAll('presente')}><Check size={15} /> Los que faltan, presentes</button>
                   <button className="btn sm" onClick={() => setLog(true)}><History size={15} /> Historial</button>
                   {manage && <a className="btn sm" href={`/api/events/${id}/export.csv`}><Download size={15} /> CSV</a>}
                 </div>
               </div>
-              <div className="table-wrap"><table className="table">
-                <thead><tr><th>Componente</th><th>Confirmación</th><th>Registro oficial</th></tr></thead>
-                <tbody>{e.roster.map((r: any) => (
-                  <tr key={r.id}>
-                    <td><div style={{ fontWeight: 600 }}>{r.name}</div><div className="xs muted">{r.assignment ?? 'Sin asignación'}</div></td>
-                    <td>{r.rsvp ? <span className={`badge ${r.rsvp.response === 'asistire' ? 'ok' : 'danger'}`} title={r.rsvp.reason ?? ''}>{r.rsvp.response === 'asistire' ? 'Asistirá' : `No asistirá${r.rsvp.reason ? ': ' + r.rsvp.reason : ''}`}</span> : <span className="badge">Pendiente</span>}</td>
-                    <td><div className="att-btns">{['presente', 'retraso', 'ausente', 'justificada'].map((s) => <button key={s} className={`${s} ${r.attendance?.status === s ? 'on' : ''}`} onClick={() => mark(r.id, s)}>{ATT_LABEL[s]}{s === 'retraso' && r.attendance?.status === s && r.attendance.minutes_late ? ` ${r.attendance.minutes_late}'` : ''}</button>)}</div>
-                      {r.attendance && <div className="xs faint" style={{ marginTop: 3 }}>{r.attendance.method === 'qr' ? 'QR' : r.attendance.recorded_by_name} · {fmtTime(r.attendance.recorded_at)}</div>}</td>
-                  </tr>
-                ))}</tbody>
-              </table></div>
+              <div className="att-list">{e.roster.map((r: any) => (
+                <div key={r.id} className="att-row">
+                  <div className="row between nowrap" style={{ gap: 8 }}>
+                    <div style={{ minWidth: 0 }}><div style={{ fontWeight: 650 }}>{r.name}</div><div className="xs muted">{r.assignment ?? 'Sin asignación'}</div></div>
+                    {r.rsvp ? <span className={`badge ${r.rsvp.response === 'asistire' ? 'ok' : 'danger'}`} title={r.rsvp.reason ?? ''}>{r.rsvp.response === 'asistire' ? 'Dijo que va' : `No va${r.rsvp.reason ? ': ' + r.rsvp.reason : ''}`}</span> : <span className="badge">Sin responder</span>}
+                  </div>
+                  <div className="att-btns">{['presente', 'retraso', 'ausente', 'justificada'].map((s) => <button key={s} className={`${s} ${r.attendance?.status === s ? 'on' : ''}`} onClick={() => mark(r.id, s)}>{ATT_LABEL[s]}{s === 'retraso' && r.attendance?.status === s && r.attendance.minutes_late ? ` ${r.attendance.minutes_late}'` : ''}</button>)}</div>
+                  {r.attendance && <div className="xs faint">{r.attendance.method === 'qr' ? 'QR' : r.attendance.recorded_by_name} · {fmtTime(r.attendance.recorded_at)}</div>}
+                </div>
+              ))}</div>
               <p className="xs faint">Solo la dirección y los responsables autorizados modifican el registro oficial. Cada cambio queda en el historial.</p>
             </div>
           )}

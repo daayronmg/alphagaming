@@ -752,3 +752,13 @@ html.solo-route .main { margin: 0 !important; }
 .auth-pub .auth-public-btn { border-radius: 0; background: rgba(16, 13, 9, .6); border-color: rgba(222, 192, 128, .5); color: var(--text); }
 .auth-pub .auth-public-btn strong { font-family: 'Anton', Impact, var(--font-display); font-weight: 400; font-size: 1.1rem; letter-spacing: .03em; text-transform: uppercase; color: var(--gold); }
 .auth-pub .auth-public-btn:hover { background: rgba(222, 192, 128, .1); }
+
+/* menú inferior con nombre debajo de cada icono */
+.bottom-nav a > span:not(.dot), .bottom-nav button > span:not(.dot) { font-size: .68rem; font-weight: 650; line-height: 1; }
+.bottom-nav .nav-home img { width: 30px; height: 30px; }
+.bottom-nav a, .bottom-nav button { gap: 4px; }
+/* pasar lista: una tarjeta por persona */
+.att-list { display: flex; flex-direction: column; gap: 10px; }
+.att-row { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.att-row .att-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.att-row .att-btns button { padding: 10px 2px; font-size: .8rem; min-height: 42px; }
