@@ -722,3 +722,27 @@ html.solo-route .main { margin: 0 !important; }
 .auth-public-btn span { display: grid; gap: 2px; }
 .auth-public-btn small { color: var(--text-2); font-size: .8rem; }
 .auth-public-btn:hover { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 8%, var(--surface)); }
+
+/* Inicio de sesión y altas con la estética de los posts: se cambian los colores de la app dentro de este bloque */
+.auth-pub { --bg: #100d09; --surface: rgba(16, 13, 9, .78); --surface-2: rgba(232, 196, 72, .08); --surface-3: rgba(232, 196, 72, .16);
+  --line: rgba(232, 196, 72, .35); --line-2: rgba(232, 196, 72, .55); --text: #efe4cc; --text-2: #cbbd9f; --text-3: #a3957a;
+  --accent: #e8c448; --accent-2: #f0d272; --accent-ink: #14100a; --gold: #e8c448; color: var(--text); color-scheme: dark; }
+.auth-pub .pub-eyebrow { margin-top: 16vh; }
+.auth-pub-body { display: grid; justify-items: center; }
+.auth-pub-body > .card, .auth-pub-body > form.card { width: min(440px, 100%); border-radius: 0; background: var(--surface);
+  border: 1px solid rgba(232, 196, 72, .55); outline: 1px solid rgba(232, 196, 72, .25); outline-offset: 4px; box-shadow: none; }
+.auth-pub h2 { font-family: 'Anton', Impact, var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: .02em; color: var(--gold); font-size: 1.9rem; margin: 0; }
+.auth-pub .field > span { font-size: .7rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.auth-pub .input { background: transparent; border: 0; border-bottom: 1px solid rgba(232, 196, 72, .45); border-radius: 0; color: var(--text); padding-left: 2px; }
+.auth-pub .input:focus { border-color: var(--gold); box-shadow: none; outline: none; }
+.auth-pub .btn { border-radius: 0; background: transparent; border: 1px solid rgba(232, 196, 72, .6); color: var(--gold); }
+.auth-pub .btn:hover { background: rgba(232, 196, 72, .1); }
+.auth-pub .btn.primary { background: url('/oro-grano.png') 0 0 / 256px, var(--gold); color: #14100a; border: 0;
+  font-family: 'Anton', Impact, var(--font-display); font-weight: 400; font-size: 1.25rem; letter-spacing: .06em; text-transform: uppercase; }
+.auth-pub a { color: var(--text-2); }
+.auth-pub .or-sep span { background: transparent; color: var(--text-3); }
+.auth-pub .auth-public { margin-top: 26px; }
+.auth-pub .auth-public-title { color: var(--gold); }
+.auth-pub .auth-public-btn { border-radius: 0; background: rgba(16, 13, 9, .6); border-color: rgba(232, 196, 72, .5); color: var(--text); }
+.auth-pub .auth-public-btn strong { font-family: 'Anton', Impact, var(--font-display); font-weight: 400; font-size: 1.1rem; letter-spacing: .03em; text-transform: uppercase; color: var(--gold); }
+.auth-pub .auth-public-btn:hover { background: rgba(232, 196, 72, .1); }

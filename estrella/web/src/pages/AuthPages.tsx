@@ -1,4 +1,3 @@
-import { logoUrl } from '../components/Layout';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { get, post } from '../lib/api';
@@ -9,18 +8,19 @@ import { ScanFace, UserPlus, CalendarDays } from '../components/icons';
 import { InstrumentIcon } from '../components/InstrumentIcon';
 
 function Shell({ children }: { children: ReactNode }) {
-  const { branding } = useAuth();
+  // misma estética que los posts y las páginas públicas: sepia con grano, escudo y títulos en dorado gastado
   return (
-    <div className="auth-shell">
-      <div className="auth-art">
-        <div className="staff-lines" />
-        <div style={{ position: 'relative' }}>
-          <img src={logoUrl(branding)} alt="Escudo de la banda" style={{ width: 'clamp(84px, 18vw, 140px)', height: 'auto', marginBottom: 18, filter: 'drop-shadow(0 10px 22px rgba(0,0,0,.5))' }} />
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(2rem, 5vw, 3.4rem)', fontWeight: 600, letterSpacing: '-.04em', lineHeight: 1.05 }}>Componentes Estrella</div>
-          <p style={{ marginTop: 12, opacity: .85, maxWidth: 440 }}>{branding.bandName}</p>
-        </div>
-      </div>
-      <div className="auth-form">{children}</div>
+    <div className="pub auth-pub">
+      <header className="pub-hero">
+        <img src="/escudo-oro.png" alt="Escudo de la banda" className="pub-logo" />
+        <div className="pub-kicker">Banda de Cornetas y Tambores<br />Estrella / Málaga /</div>
+        <div className="pub-eyebrow">Acceso para la banda</div>
+        <h1 className="pub-title" style={{ fontSize: 'min(8rem, calc((100vw - 64px) / 5.6))' }}>Componentes</h1>
+        <div className="pub-tag"><span />#desdeDENTRO</div>
+      </header>
+      <div className="pub-body auth-pub-body">{children}</div>
+      <i className="pub-corner tl" /><i className="pub-corner tr" /><i className="pub-corner bl" /><i className="pub-corner br" />
+      <footer className="pub-foot"><span>El galeón sigue navegando</span></footer>
     </div>
   );
 }
