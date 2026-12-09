@@ -712,3 +712,13 @@ html.solo-route .main { margin: 0 !important; }
   font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--oro); }
 .pub-foot a { color: var(--oro); font-weight: 500; font-size: .72rem; letter-spacing: .02em; text-transform: none; opacity: .85; }
 @font-face { font-family: 'Anton'; src: url('/fonts/anton.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+
+/* Inicio de sesión: accesos a las páginas públicas para quien no es de la banda */
+.auth-public { width: min(440px, 100%); margin-top: 18px; display: grid; gap: 10px; }
+.auth-public-title { text-align: center; font-size: .78rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3, var(--text-2)); }
+.auth-public-btn { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; text-decoration: none; color: var(--text);
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); }
+.auth-public-btn svg { flex: none; color: var(--gold); }
+.auth-public-btn span { display: grid; gap: 2px; }
+.auth-public-btn small { color: var(--text-2); font-size: .8rem; }
+.auth-public-btn:hover { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 8%, var(--surface)); }
