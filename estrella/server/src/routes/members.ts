@@ -185,6 +185,30 @@ membersRouter.put('/:id', requirePerm('members.manage'), h(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Eliminar a alguien de la banda. Si ya tiene asistencias registradas se le da de baja (sale de la lista,
+// no puede entrar, pero su historial de asistencia se conserva); si no tiene historial, se borra del todo.
+membersRouter.delete('/:id', requirePerm('members.manage'), h(async (req, res) => {
+  const target = await one<any>('select id, name, role from users where id = $1', [req.params.id]);
+  if (!target) throw new HttpError(404, 'Componente no encontrado.');
+  if (target.id === req.user!.id) throw new HttpError(400, 'No puedes eliminarte a ti mismo.');
+  if (target.role === 'director' && req.user!.role !== 'director') throw new HttpError(403, 'Solo la dirección puede eliminar a la dirección.');
+  const history = await one('select 1 from attendance where user_id = $1 limit 1', [target.id]);
+  let mode: 'borrado' | 'baja' = 'baja';
+  if (!history) {
+    try { await q('delete from users where id = $1', [target.id]); mode = 'borrado'; }
+    catch (e: any) { if (e?.code !== '23503') throw e; }
+  }
+  if (mode === 'baja') {
+    await q(`update users set status = 'baja', left_at = coalesce(left_at, current_date) where id = $1`, [target.id]);
+    await q('delete from sessions where user_id = $1', [target.id]);
+    await q('delete from push_subscriptions where user_id = $1', [target.id]);
+  }
+  forgetUser(target.id);
+  await audit(req.user!.id, mode === 'borrado' ? 'delete' : 'update', 'user', target.id, { eliminado: target.name, mode });
+  hub.toAll({ t: 'members:changed' });
+  res.json({ ok: true, mode });
+}));
+
 membersRouter.put('/:id/notes', requirePerm('members.manage'), h(async (req, res) => {
   const { notes } = parse(z.object({ notes: z.string().max(5000) }), req.body);
   await q(`insert into user_private_notes(user_id, notes, updated_by, updated_at) values ($1,$2,$3,now())
