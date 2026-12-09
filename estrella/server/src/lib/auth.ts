@@ -63,7 +63,9 @@ export async function loadUserById(id: string): Promise<AuthUser | undefined> {
     q<any>(`select distinct i.section_id from user_assignments a join instruments i on i.id = a.instrument_id where a.user_id = $1`, [id]),
   ]);
   if (!u) return undefined;
-  return { ...u, leaderOf, sectionIds: secs.map((s) => s.section_id) };
+  // todos pueden subir sus propias marchas (privadas: solo las ve quien las sube)
+  const permissions: string[] = u.permissions?.includes('library.private') ? u.permissions : [...(u.permissions ?? []), 'library.private'];
+  return { ...u, permissions, leaderOf, sectionIds: secs.map((s) => s.section_id) };
 }
 
 /**

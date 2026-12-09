@@ -10,7 +10,7 @@ import { useAuth } from '../lib/auth';
 import { useLoad, Empty, Modal, Field, useToast, Spinner, ErrorBox } from '../components/ui';
 
 export default function Library() {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
   const [f, setF] = useState({ q: '', instrument: '', difficulty: '', composer: '', tag: '', folder: '', fav: '', event: '' });
@@ -28,6 +28,7 @@ export default function Library() {
     <div className="page">
       <div className="page-head">
         <div><div className="eyebrow">Repertorio</div><h1>Biblioteca musical</h1></div>
+        {!can('library.manage') && me?.privateLibrary && <Link className="btn primary" to="/biblioteca/importar?privada=1"><Plus size={18} /> Añadir marcha mía</Link>}
         {can('library.manage') && <div className="row">{can('scores.publish') && <button className="btn" onClick={() => setNotes(true)}><Wand2 size={18} /> Sacar notas de los PDF</button>}<Link className="btn" to="/biblioteca/importar"><Upload size={18} /> Libreto</Link><button className="btn primary" onClick={() => setAdding(true)}><Plus size={18} /> Añadir marcha</button></div>}
       </div>
       <div style={{ marginBottom: 14 }}><OfflineDownload card /></div>
