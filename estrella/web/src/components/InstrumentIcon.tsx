@@ -125,7 +125,7 @@ function Nota() {
 
 const MAP: Record<string, () => JSX.Element> = {
   corneta: Corneta, trompeta: Trompeta, 'trombón': Trombon, trombon: Trombon, bombardino: () => <Bombardino />, tuba: () => <Bombardino big />,
-  caja: Caja, bombo: Bombo, platos: Platos,
+  caja: Caja, tambor: Caja, bombo: Bombo, platos: Platos,
 };
 
 export function InstrumentIcon({ name, size = 44 }: { name: string; size?: number }) {

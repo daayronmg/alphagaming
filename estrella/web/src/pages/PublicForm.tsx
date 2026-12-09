@@ -7,7 +7,7 @@ import { post } from '../lib/api';
 import { CheckCircle2 } from '../components/icons';
 
 type Kind = 'ingreso' | 'actuacion';
-const INSTRUMENTOS = ['Corneta', 'Trompeta', 'Trombón', 'Bombardino', 'Tuba', 'Caja', 'Bombo', 'Otro', 'Aún no lo sé'];
+const INSTRUMENTOS = ['Corneta', 'Trompeta', 'Trombón', 'Bombardino', 'Tuba', 'Tambor', 'Bombo', 'Otro', 'Aún no lo sé'];
 const EXPERIENCIA = ['No he tocado nunca', 'Sé algo de música', 'He tocado en otra banda', 'Toco en otra banda ahora'];
 const ACTOS = ['Procesión / salida procesional', 'Traslado', 'Concierto', 'Certamen', 'Pregón o acto de hermandad', 'Boda u otro acto', 'Otro'];
 const TXT: Record<Kind, { eyebrow: string; title: string; tag: string; sub: string; ok: string; btn: string }> = {

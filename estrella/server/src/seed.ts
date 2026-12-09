@@ -58,7 +58,7 @@ async function ensureStructure() {
     { name: 'Trombones', family: 'viento', color: '#b4483c', instruments: [{ name: 'Trombón', clef: 'bass', transposition: 0, voices: [] }] },
     { name: 'Bombardinos', family: 'viento', color: '#8d5a97', instruments: [{ name: 'Bombardino', clef: 'bass', transposition: 0, voices: [] }] },
     { name: 'Percusión', family: 'percusion', color: '#3f7cac', instruments: [
-      { name: 'Caja', clef: 'percussion', transposition: 0, voices: [] },
+      { name: 'Tambor', clef: 'percussion', transposition: 0, voices: [] },
       { name: 'Bombo', clef: 'percussion', transposition: 0, voices: [] },
     ] },
   ];
@@ -77,7 +77,7 @@ const ids = async () => {
     const v = voice ? await one<any>('select id from voices where instrument_id = $1 and name = $2', [i.id, voice]) : null;
     return { instrument_id: i.id as number, voice_id: (v?.id ?? null) as number | null };
   };
-  return { c1: await get('Corneta', '1ª voz'), c2: await get('Corneta', '2ª voz'), c3: await get('Corneta', '3ª voz'), tp: await get('Trompeta'), tb: await get('Trombón'), caja: await get('Caja'), bombo: await get('Bombo') };
+  return { c1: await get('Corneta', '1ª voz'), c2: await get('Corneta', '2ª voz'), c3: await get('Corneta', '3ª voz'), tp: await get('Trompeta'), tb: await get('Trombón'), caja: await get('Tambor'), bombo: await get('Bombo') };
 };
 
 export async function seedAcademy(authorId: string | null) {
