@@ -51,6 +51,9 @@ export const config = {
   smtpUrl: env.SMTP_URL || '',
   // Brevo (API por HTTPS): el plan gratuito de Render bloquea el SMTP saliente
   brevoKey: env.BREVO_API_KEY || '',
+  // Resend (como Operación Benemérita): necesita el dominio verificado, p. ej. avisos@bandaestrella.es
+  resendKey: env.RESEND_API_KEY || '',
+  replyTo: env.MAIL_REPLY_TO || '',
   mailFrom: env.MAIL_FROM || 'ESTRELLA <no-responder@example.com>',
   webDist: path.resolve(root, env.WEB_DIST || '../web/dist'),
 };
