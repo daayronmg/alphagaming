@@ -5,7 +5,7 @@ import { get, post } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Field, Notice } from '../components/ui';
 import { passkeySupported, loginWithPasskey, passkeyError, unlockName } from '../lib/passkey';
-import { ScanFace } from '../components/icons';
+import { ScanFace, UserPlus, CalendarDays } from '../components/icons';
 import { InstrumentIcon } from '../components/InstrumentIcon';
 
 function Shell({ children }: { children: ReactNode }) {
@@ -59,6 +59,11 @@ export function Login() {
         <button className={`btn lg ${canPasskey ? '' : 'primary'}`} disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
         <div className="row between small"><Link className="muted" to="/recuperar">¿Has olvidado la contraseña?</Link><Link className="muted" to="/registro">Tengo una invitación</Link></div>
       </form>
+      <div className="auth-public">
+        <div className="auth-public-title">¿No eres de la banda?</div>
+        <Link className="auth-public-btn" to="/unete"><UserPlus size={20} /><span><strong>Quiero unirme a la banda</strong><small>No hace falta experiencia</small></span></Link>
+        <Link className="auth-public-btn" to="/contratar"><CalendarDays size={20} /><span><strong>Quiero contratar una actuación</strong><small>Procesiones, conciertos y actos</small></span></Link>
+      </div>
     </Shell>
   );
 }
