@@ -49,6 +49,8 @@ export const config = {
   anthropicModel: env.ANTHROPIC_MODEL || 'claude-opus-5-5',
   audiverisPath: env.AUDIVERIS_PATH || '',
   smtpUrl: env.SMTP_URL || '',
+  // Brevo (API por HTTPS): el plan gratuito de Render bloquea el SMTP saliente
+  brevoKey: env.BREVO_API_KEY || '',
   mailFrom: env.MAIL_FROM || 'ESTRELLA <no-responder@example.com>',
   webDist: path.resolve(root, env.WEB_DIST || '../web/dist'),
 };
