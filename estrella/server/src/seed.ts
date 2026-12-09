@@ -60,7 +60,6 @@ async function ensureStructure() {
     { name: 'Percusión', family: 'percusion', color: '#3f7cac', instruments: [
       { name: 'Caja', clef: 'percussion', transposition: 0, voices: [] },
       { name: 'Bombo', clef: 'percussion', transposition: 0, voices: [] },
-      { name: 'Platos', clef: 'percussion', transposition: 0, voices: [] },
     ] },
   ];
   for (const [si, s] of structure.entries()) {
