@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Bell, KeyRound, Monitor, Download, Radio, UserRound } from '../components/icons';
-import { get, put, post, del } from '../lib/api';
+import { get, put, post, del, upload, fileUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad, Field, useToast, Notice } from '../components/ui';
-import { fmtDateTime, assignmentLabel } from '../lib/format';
+import { fmtDateTime, assignmentLabel, initials } from '../lib/format';
 import { autoFollowEnabled } from '../components/Layout';
 import { ScanFace } from '../components/icons';
 import { pushSupported, pushActive, enablePush, disablePush, testPush, isIos, isStandalone } from '../lib/push';
@@ -27,7 +27,7 @@ export default function Settings() {
       <div className="page-head"><div><div className="eyebrow">Personal</div><h1>Mi cuenta</h1></div></div>
       <div className="card stack">
         <h3><UserRound size={18} /> Perfil</h3>
-        <div className="small">{me.name}</div>
+        <PhotoPicker name={me.name} photo={me.photo_file_id} onDone={refresh} />
         {noEmail && <Notice kind="warn" title="Pon tu correo">Sin correo no te llegan los avisos de ensayos ni los botones de Voy / No voy.</Notice>}
         <div className="form-grid"><Field label="Correo"><input className="input" type="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} /></Field></div>
         <div className="small muted">Asignación: {me.assignments.map(assignmentLabel).join(', ') || 'sin asignar'} (solo la dirección puede cambiarla)</div>
@@ -97,6 +97,48 @@ function PushCard() {
             <button className="btn sm" disabled={busy} onClick={() => run(disablePush, 'Avisos desactivados en este móvil.')}>Desactivar</button>
           </div>
         : <button className="btn sm primary" style={{ alignSelf: 'flex-start' }} disabled={busy || on === null} onClick={() => run(enablePush, 'Avisos activados.')}><Bell size={16} /> Activar avisos</button>}
+    </div>
+  );
+}
+
+/** Reduce la foto a un cuadrado de 512 px (recortando al centro) para que suba rápido. */
+async function squarePhoto(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('No se pudo abrir la foto.')); i.src = url; });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement('canvas'); c.width = c.height = Math.min(512, side);
+    c.getContext('2d')!.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, c.width, c.height);
+    return await new Promise<Blob>((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error('No se pudo preparar la foto.'))), 'image/jpeg', 0.86));
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function PhotoPicker({ name, photo, onDone }: { name: string; photo: string | null; onDone: () => void | Promise<void> }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const pick = async (file?: File) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const fd = new FormData(); fd.append('photo', await squarePhoto(file), 'foto.jpg');
+      await upload('/auth/photo', fd); await onDone(); toast({ kind: 'ok', text: 'Foto puesta' });
+    } catch (e) { toast({ kind: 'error', text: (e as Error).message }); } finally { setBusy(false); }
+  };
+  return (
+    <div className="row nowrap" style={{ gap: 14 }}>
+      <label className="avatar photo-pick" style={{ width: 76, height: 76, fontSize: '1.5rem', cursor: 'pointer' }} aria-label="Cambiar foto">
+        {photo ? <img src={fileUrl(photo)} alt="" /> : initials(name)}
+        <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+      </label>
+      <div className="stack sm" style={{ minWidth: 0 }}>
+        <strong>{name}</strong>
+        <div className="row" style={{ gap: 8 }}>
+          <label className="btn sm primary" style={{ cursor: 'pointer' }}>{busy ? 'Subiendo…' : photo ? 'Cambiar foto' : 'Poner foto'}
+            <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+          {photo && <button className="btn sm" disabled={busy} onClick={async () => { await del('/auth/photo'); await onDone(); }}>Quitar</button>}
+        </div>
+      </div>
     </div>
   );
 }

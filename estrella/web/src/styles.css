@@ -762,3 +762,6 @@ html.solo-route .main { margin: 0 !important; }
 .att-row { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .att-row .att-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .att-row .att-btns button { padding: 10px 2px; font-size: .8rem; min-height: 42px; }
+.bottom-nav .nav-avatar { width: 26px; height: 26px; }
+.photo-pick { position: relative; overflow: hidden; flex: none; }
+.photo-pick img { width: 100%; height: 100%; object-fit: cover; }

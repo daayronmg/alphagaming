@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { validateBook } from '../../../shared/book.ts';
 import { q, one, tx, audit, type Db } from '../db.ts';
 import { h, parse, HttpError } from '../lib/http.ts';
-import { requireAuth, requirePerm } from '../lib/auth.ts';
+import { requireAuth, requirePerm, can, isStaff } from '../lib/auth.ts';
 import { upload, storeFile } from '../lib/files.ts';
 import { hub } from '../realtime.ts';
 import { privateMarchasChanged } from '../lib/privacy.ts';
@@ -70,6 +70,13 @@ libraryRouter.get('/marchas', h(async (req, res) => {
   const params: unknown[] = [req.user!.id];
   const where: string[] = ['(m.owner_id is null or m.owner_id = $1)']; // las privadas, solo para su dueño
   const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replaceAll('$?', `$${params.length}`)); };
+  // los músicos solo ven las marchas que tienen papel para su instrumento y voz (y las suyas privadas);
+  // la dirección, los responsables y quien gestiona la biblioteca las ven todas
+  if (!(isStaff(req.user) || can(req.user, 'library.manage') || can(req.user, 'scores.publish'))) {
+    where.push(`(m.owner_id = $1 or exists (select 1 from user_assignments ua where ua.user_id = $1 and (
+      exists (select 1 from parts p where p.marcha_id = m.id and p.active and p.instrument_id = ua.instrument_id and (p.voice_id is null or ua.voice_id is null or p.voice_id = ua.voice_id))
+      or exists (select 1 from scores s where s.marcha_id = m.id and s.published_version_id is not null and s.instrument_id = ua.instrument_id and (s.voice_id is null or ua.voice_id is null or s.voice_id = ua.voice_id)))))`);
+  }
   if (f.q) add(`(unaccent_lower(m.title) like '%' || unaccent_lower($?) || '%' or unaccent_lower(coalesce(m.composer,'')) like '%' || unaccent_lower($?) || '%')`, f.q);
   if (f.composer) add(`unaccent_lower(coalesce(m.composer,'')) like '%' || unaccent_lower($?) || '%'`, f.composer);
   if (f.difficulty) add('m.difficulty = $?', Number(f.difficulty));

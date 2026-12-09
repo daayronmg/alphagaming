@@ -10,6 +10,7 @@ import {
 import { config } from '../config.ts';
 import { sendMail } from '../lib/mail.ts';
 import { userAssignments } from './members.ts';
+import { upload, storeFile, deleteFileIfOrphan } from '../lib/files.ts';
 
 export const authRouter = Router();
 
@@ -219,6 +220,23 @@ authRouter.put('/profile', requireAuth, h(async (req, res) => {
   if (b.email && await one('select 1 from users where lower(email) = lower($1) and id <> $2', [b.email, req.user!.id])) throw new HttpError(409, 'Ese correo ya lo usa otra cuenta.');
   await q('update users set phone = coalesce($2, phone), share_contact = coalesce($3, share_contact), email = coalesce(lower($4), email) where id = $1', [req.user!.id, b.phone ?? null, b.share_contact ?? null, b.email ?? null]);
   if (b.email) forgetUser(req.user!.id);
+  res.json({ ok: true });
+}));
+
+// Foto de perfil: la sube cada uno (la app la reduce antes a un cuadrado pequeño)
+authRouter.post('/photo', requireAuth, upload.single('photo'), h(async (req, res) => {
+  if (!req.file) throw new HttpError(400, 'Elige una foto.');
+  if (req.file.size > 8 * 1024 * 1024) throw new HttpError(413, 'La foto es demasiado grande.');
+  const old = await one<any>('select photo_file_id from users where id = $1', [req.user!.id]);
+  const f = await storeFile(req.file.buffer, req.file.originalname || 'foto.jpg', req.user!.id, ['image']);
+  await q('update users set photo_file_id = $2 where id = $1', [req.user!.id, f.id]);
+  if (old?.photo_file_id) await deleteFileIfOrphan(old.photo_file_id).catch(() => {});
+  res.json({ photo_file_id: f.id });
+}));
+authRouter.delete('/photo', requireAuth, h(async (req, res) => {
+  const old = await one<any>('select photo_file_id from users where id = $1', [req.user!.id]);
+  await q('update users set photo_file_id = null where id = $1', [req.user!.id]);
+  if (old?.photo_file_id) await deleteFileIfOrphan(old.photo_file_id).catch(() => {});
   res.json({ ok: true });
 }));
 
