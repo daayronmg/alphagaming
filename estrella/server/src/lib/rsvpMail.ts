@@ -9,6 +9,7 @@ import express, { Router } from 'express';
 import { q, one } from '../db.ts';
 import { config } from '../config.ts';
 import { sendMail, mailEnabled } from './mail.ts';
+import { pushUsers } from './push.ts';
 import { hub } from '../realtime.ts';
 import { convokedMembers } from '../routes/events.ts';
 
@@ -56,6 +57,9 @@ export async function sendRsvpInvites(eventId: string): Promise<number> {
   const start = new Date(e.starts_at);
   const day = fmtDay(start);
   const when = e.call_at ? `citación a las ${fmtTime(new Date(e.call_at))}` : `a las ${fmtTime(start)}`;
+  // aviso en el móvil a quien tenga la app instalada con los avisos activados
+  await pushUsers(users.map((u) => u.id), { title: `${e.title} · ${day}`, body: `${when[0].toUpperCase()}${when.slice(1)}${e.location ? ` · ${e.location}` : ''}. ¿Vas? Dale a Voy o No voy.`, url: `/eventos/${e.id}`, tag: `evento-${e.id}` })
+    .catch((x) => console.error('[aviso]', x));
   let sent = 0;
   for (const u of users.filter((x) => realEmail(x.email))) {
     const yes = `${config.publicUrl}/api/rsvp/${await rsvpToken(e.id, u.id, 'asistire')}`;
@@ -186,6 +190,11 @@ export async function sendEventChange(eventId: string, cancelled: boolean) {
   const ids = (await convokedMembers(eventId)).map((m) => m.id);
   const start = new Date(e.starts_at);
   const when = `${fmtDay(start)}, ${e.call_at ? `citación a las ${fmtTime(new Date(e.call_at))}` : `a las ${fmtTime(start)}`}${e.location ? `\nLugar: ${e.location}` : ''}`;
+  const place = e.location ? ` · ${e.location}` : '';
+  await pushUsers(ids, cancelled
+    ? { title: `CANCELADO: ${e.title}`, body: `Estaba previsto para el ${fmtDay(start)}.`, url: `/eventos/${e.id}`, tag: `evento-${e.id}` }
+    : { title: `Cambio: ${e.title}`, body: `Ahora es el ${fmtDay(start)}, ${e.call_at ? `citación a las ${fmtTime(new Date(e.call_at))}` : `a las ${fmtTime(start)}`}${place}.`, url: `/eventos/${e.id}`, tag: `evento-${e.id}` })
+    .catch((x) => console.error('[aviso]', x));
   return cancelled
     ? mailUsers(ids, `CANCELADO: ${e.title} · ${fmtDay(start)}`, { kicker: 'Se ha cancelado', title: e.title, body: `Estaba previsto para el ${when}.`, danger: true })
     : mailUsers(ids, `Cambio: ${e.title} · ${fmtDay(start)}`, { kicker: 'Ha cambiado', title: e.title, body: `Ahora es el ${when}.\n\nSi con el cambio ya no puedes ir, dilo en la app.`, button: { href: config.publicUrl, label: 'Abrir la app' }, danger: true });
@@ -195,6 +204,8 @@ export async function sendEventChange(eventId: string, cancelled: boolean) {
 export async function sendAnnouncementMail(a: { title: string; body: string; urgent: boolean; section_ids: number[] }, author: string) {
   const rows = await q<any>(`select distinct u.id from users u left join user_assignments ua on ua.user_id = u.id left join instruments i on i.id = ua.instrument_id
     where u.status = 'active' and (cardinality($1::int[]) = 0 or i.section_id = any($1))`, [a.section_ids]);
+  await pushUsers(rows.map((r) => r.id), { title: `${a.urgent ? 'URGENTE: ' : 'Aviso: '}${a.title}`, body: a.body.slice(0, 180), url: '/avisos' })
+    .catch((x) => console.error('[aviso]', x));
   return mailUsers(rows.map((r) => r.id), `${a.urgent ? 'URGENTE: ' : 'Aviso: '}${a.title}`,
     { kicker: a.urgent ? `Aviso urgente de ${author}` : `Aviso de ${author}`, title: a.title, body: a.body, button: { href: `${config.publicUrl}/avisos`, label: 'Ver en la app' }, danger: a.urgent });
 }
