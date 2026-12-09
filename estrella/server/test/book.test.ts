@@ -8,7 +8,8 @@ test('rótulos de parte: instrumento y voz', () => {
   assert.deepEqual(instrumentInLabel('1ª Trompeta'), { instrument: 'Trompeta', voice: 1 });
   assert.deepEqual(instrumentInLabel('Trombón segundo'), { instrument: 'Trombón', voice: 2 });
   assert.deepEqual(instrumentInLabel('Bombardino'), { instrument: 'Bombardino', voice: null });
-  assert.deepEqual(instrumentInLabel('CAJA'), { instrument: 'Caja', voice: null });
+  assert.deepEqual(instrumentInLabel('CAJA'), { instrument: 'Tambor', voice: null });
+  assert.deepEqual(instrumentInLabel('Tambor'), { instrument: 'Tambor', voice: null });
   assert.equal(instrumentInLabel('Banda de Cornetas y Tambores Estrella'), null);
   assert.equal(instrumentInLabel('Semana Santa 2026'), null);
 });

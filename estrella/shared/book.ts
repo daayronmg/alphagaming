@@ -71,7 +71,7 @@ export function validateBook(entries: BookEntry[], pageCount: number): string | 
 // instrumentos que aparecen en los rótulos de las partes (sin acentos, en minúscula)
 const INSTRUMENTS: [string, RegExp][] = [
   ['Corneta', /\bcornetas?\b/], ['Trompeta', /\btrompetas?\b/], ['Trombón', /\btrombon(es)?\b/],
-  ['Bombardino', /\bbombardinos?\b/], ['Caja', /\b(caja|redoblante)s?\b/], ['Bombo', /\bbombos?\b/], ['Platos', /\bplatos\b/],
+  ['Bombardino', /\bbombardinos?\b/], ['Tambor', /\b(cajas?|redoblantes?|tambor)\b/], ['Bombo', /\bbombos?\b/], ['Platos', /\bplatos\b/],
 ];
 const ORDINAL: Record<string, number> = { primera: 1, primer: 1, segunda: 2, segundo: 2, tercera: 3, tercer: 3, cuarta: 4, cuarto: 4 };
 const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
