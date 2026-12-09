@@ -43,6 +43,8 @@ export function shapesFromOperatorList(
   let font = ''; let fsize = 0; let tm: M = [1, 0, 0, 1, 0, 0]; let tx = 0; let ty = 0; let lx = 0; let ly = 0; let cs = 0; let ws = 0; let hs = 1;
   // subtrayectos del trazado en curso, en coordenadas de página
   let subs: { pts: [number, number][]; curved: boolean }[] = [];
+  // el trayecto en curso puede repartirse entre varias operaciones constructPath seguidas
+  let cur: { pts: [number, number][]; curved: boolean } | null = null;
   const toPage = (x: number, y: number): [number, number] => { const [a, b] = apply(ctm, x, y); return [a - view.x0, view.height - (b - view.y0)]; };
   const scaleOf = (m: M) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
   const flush = (fill: boolean, stroke: boolean) => {
@@ -56,7 +58,7 @@ export function shapesFromOperatorList(
         for (let k = 1; k < sp.pts.length; k++) segs.push({ x0: sp.pts[k - 1][0], y0: sp.pts[k - 1][1], x1: sp.pts[k][0], y1: sp.pts[k][1], w: lw * s });
       }
     }
-    subs = [];
+    subs = []; cur = null;
   };
   for (let i = 0; i < ol.fnArray.length; i++) {
     const fn = ol.fnArray[i]; const a = ol.argsArray[i];
@@ -86,25 +88,23 @@ export function shapesFromOperatorList(
       }
       case OPS.constructPath: {
         const [ops, args] = a; let j = 0;
-        let cur: { pts: [number, number][]; curved: boolean } | null = null;
-        let start: [number, number] = [0, 0];
         const to = (x: number, y: number) => { if (!cur) { cur = { pts: [toPage(x, y)], curved: false }; subs.push(cur); } else cur.pts.push(toPage(x, y)); };
         for (const op of ops) {
           if (op === OPS.rectangle) {
             const [x, y, w, h] = args.slice(j, j + 4); j += 4;
             subs.push({ pts: [toPage(x, y), toPage(x + w, y), toPage(x + w, y + h), toPage(x, y + h), toPage(x, y)], curved: false }); cur = null;
-          } else if (op === OPS.moveTo) { cur = null; start = [args[j], args[j + 1]]; to(args[j++], args[j++]); }
+          } else if (op === OPS.moveTo) { cur = null; to(args[j++], args[j++]); }
           else if (op === OPS.lineTo) to(args[j++], args[j++]);
           else if (op === OPS.curveTo) { to(args[j], args[j + 1]); to(args[j + 2], args[j + 3]); to(args[j + 4], args[j + 5]); if (cur) (cur as any).curved = true; j += 6; }
           else if (op === OPS.curveTo2 || op === OPS.curveTo3) { to(args[j], args[j + 1]); to(args[j + 2], args[j + 3]); if (cur) (cur as any).curved = true; j += 4; }
-          else if (op === OPS.closePath) { to(...start); cur = null; }
+          else if (op === OPS.closePath) { if (cur) { const c = cur as { pts: [number, number][] }; c.pts.push([...c.pts[0]] as [number, number]); } cur = null; }
         }
         break;
       }
       case OPS.stroke: case OPS.closeStroke: flush(false, true); break;
       case OPS.fill: case OPS.eoFill: flush(true, false); break;
       case OPS.fillStroke: case OPS.eoFillStroke: case OPS.closeFillStroke: case OPS.closeEOFillStroke: flush(true, true); break;
-      case OPS.endPath: subs = []; break;
+      case OPS.endPath: subs = []; cur = null; break;
     }
   }
   return { width: view.width, height: view.height, glyphs, segs, polys };
@@ -139,7 +139,7 @@ const ACC: Record<string, number> = { '#': 1, b: -1, n: 0 };
 const DYNS = ['pp', 'p', 'mp', 'mf', 'f', 'ff', 'sfz'];
 const DUR_BY_BEAMS: Dur[] = ['q', '8', '16', '32'];
 
-function findStaves(p: PageShapes, page: number): Staff[] {
+export function findStaves(p: PageShapes, page: number): Staff[] {
   const lines = p.segs.filter((s) => Math.abs(s.y0 - s.y1) < 0.3 && Math.abs(s.x1 - s.x0) > 60)
     .map((s) => ({ y: (s.y0 + s.y1) / 2, x0: Math.min(s.x0, s.x1), x1: Math.max(s.x0, s.x1) }))
     .sort((a, b) => a.y - b.y || a.x0 - b.x0);
@@ -196,6 +196,7 @@ export function transcribe(pages: PageShapes[], opts: { title: string; transposi
   let openVolta = 0;
   let pendingKey: number | null = null;
   const capOf = new Map<Measure, number>();
+  const pickups = new Set<Measure>();
   let time: [number, number] | null = null;
   let firstTime: [number, number] | null = null;
   let tempo = opts.tempo ?? 0;
@@ -203,6 +204,7 @@ export function transcribe(pages: PageShapes[], opts: { title: string; transposi
   let pendingTie: { pos: number } | null = null;
   let nextN = 1;
   let started = false;
+  let renumbered = false;
   const noteHeads: NoteHead[] = [];
 
   pages.forEach((p, pi) => {
@@ -258,7 +260,7 @@ export function transcribe(pages: PageShapes[], opts: { title: string; transposi
       if (!time && timeAt.length) firstTime = timeAt[0].t;
       // tresillos: «3» pequeño junto a las notas
       const triplets = p.glyphs.filter((g) => g.ch === '3' && g.size < headSize * 1.2 && g.y > st.top - 8 * s && g.y < st.bottom + 8 * s && g.x > st.x0 + 6 * s && g.x < st.x1
-        && !dynGlyphs.includes(g) && staves.every((o) => o === st || Math.abs(o.top + o.s * 2 - g.y) >= Math.abs(st.top + 2 * s - g.y) - 2 * s)
+        && !dynGlyphs.includes(g) && !p.glyphs.some((d) => d.font === g.font && /[ªºa-z]/.test(d.ch) && Math.abs(d.y - g.y) < g.size && d.x > g.x && d.x - g.x < 1.2 * g.size) && staves.every((o) => o === st || Math.abs(o.top + o.s * 2 - g.y) >= Math.abs(st.top + 2 * s - g.y) - 2 * s)
         // no es un número de compás (cifras pegadas o justo encima de una barra)
         && !p.glyphs.some((d) => d !== g && /\d/.test(d.ch) && Math.abs(d.y - g.y) < 1 && Math.abs(d.x - g.x) < g.size * 0.8)
         && !(g.y < st.top && bars.some((b) => Math.abs(b - g.x) < 2 * s)));
@@ -272,32 +274,34 @@ export function transcribe(pages: PageShapes[], opts: { title: string; transposi
       // casilla que viene del sistema anterior: el corchete continúa desde el principio sin número
       if (openVolta) {
         const cont = p.segs.find((v) => Math.abs(v.y0 - v.y1) < 0.3 && v.y0 < st.top - 0.5 * s && v.y0 > st.top - 9 * s && Math.min(v.x0, v.x1) < st.x0 + 14 * s && Math.abs(v.x1 - v.x0) > 4 * s
-          && !voltas.some((w) => Math.abs(w.x0 - Math.min(v.x0, v.x1)) < s));
+          && !voltas.some((w) => Math.abs(w.x0 - Math.min(v.x0, v.x1)) < s)
+          // no es una línea del pentagrama anterior
+          && !staves.some((o) => o !== st && v.y0 > o.top - 0.5 * o.s && v.y0 < o.bottom + 0.5 * o.s)
+          // ni la línea de prolongación de una dinámica («ff ____») del pentagrama anterior
+          && !dynGlyphs.some((d) => d.y < v.y0 + 0.5 * s && d.y > v.y0 - 3 * s && d.x > Math.min(v.x0, v.x1) - 3 * s && d.x < Math.min(v.x0, v.x1) + 4 * s));
         if (cont) voltas.push({ n: openVolta, x0: st.x0, x1: Math.max(cont.x0, cont.x1) });
       }
       openVolta = [...voltas].sort((a, b) => b.x0 - a.x0).find((v) => v.x1 > st.x1 - 2 * s)?.n ?? 0;
-      const mnum = text.filter((g) => /\d/.test(g.ch) && g.x < st.x0 + 4 * s && g.y < st.top && g.y > st.top - 4 * s).sort((a, b) => a.x - b.x).map((g) => g.ch).join('');
+      // número de compás impreso encima del principio de un compás (cursiva; no las casillas «1.» «2.»)
+      const mnumAt = (x0: number) => {
+        const ds = text.filter((g) => /\d/.test(g.ch) && g.y < st.top - 0.3 * s && g.y > st.top - 4 * s && g.x > x0 - 2 * s && g.x < x0 + 2.5 * s
+          && !text.some((d) => d.ch === '.' && d.x > g.x && d.x < g.x + g.size && Math.abs(d.y - g.y) < 2)).sort((a, b) => a.x - b.x);
+        if (!ds.length || ds.some((d, k) => k && (d.x - ds[k - 1].x > d.size || Math.abs(d.y - ds[0].y) > 1))) return 0;
+        return Number(ds.map((d) => d.ch).join(''));
+      };
 
       // compases del sistema
       let left = st.x0;
       bars.forEach((bx, bi) => {
         const mStart = left;
         left = bx;
-        for (const t of timeAt) if (t.x >= mStart - 0.5 && t.x < bx) time = t.t;
+        let timeHere = false;
+        for (const t of timeAt) if (t.x >= mStart - 0.5 && t.x < bx) { time = t.t; timeHere = true; }
         if (pendingKey !== null) { key = pendingKey; pendingKey = null; }
         const cap = time ? measureCapacity(time) : firstTime ? measureCapacity(firstTime) : 4;
         const inM = (g: { x: number }) => g.x >= mStart - 0.5 && g.x < bx - 0.5;
         const mGlyphs = own.filter(inM);
         const events: Ev[] = [];
-        // silencio de varios compases: barra gruesa horizontal en el centro y número encima
-        const multi = p.polys.find((q) => !q.curved && q.x1 - q.x0 > 6 * s && q.y1 - q.y0 < s && q.y0 > st.top + s && q.y1 < st.bottom - s && q.x0 >= mStart - 1 && q.x1 <= bx + 1);
-        if (multi) {
-          const digits = music.filter((g) => /\d/.test(g.ch) && g.y < st.top && g.y > st.top - 4 * s && g.x > multi.x0 - s && g.x < multi.x1 + s).sort((a, b) => a.x - b.x).map((g) => g.ch).join('');
-          const count = Number(digits) || 1;
-          for (let k = 0; k < count; k++) { const m: Measure = { id: uid(), n: nextN++, notes: restsFor(cap) }; capOf.set(m, cap); measures.push(m); }
-          started = true;
-          return;
-        }
         const hs = heads.filter(inM).sort((a, b) => a.x - b.x || a.y - b.y);
         if (!(mStart === st.x0)) {
           const loose = mGlyphs.filter((g) => g.ch in ACC && g.font === 'OpusStd' && g.size > headSize * 0.82 && !hs.some((h) => h.x > g.x && h.x < g.x + 3.5 * s && Math.abs(h.y - g.y) < 0.6 * s));
@@ -307,6 +311,23 @@ export function transcribe(pages: PageShapes[], opts: { title: string; transposi
             const firstX = Math.min(...hs.map((h) => h.x), ...mGlyphs.filter((g) => RESTS[g.ch]).map((g) => g.x), bx);
             if (Math.max(...loose.map((g) => g.x)) < firstX) key = nk; else pendingKey = nk;
           }
+        }
+        // silencio de varios compases: barra gruesa horizontal en el centro y número encima
+        const multi = p.polys.find((q) => !q.curved && q.x1 - q.x0 > 6 * s && q.y1 - q.y0 < s && q.y0 > st.top + s && q.y1 < st.bottom - s && q.x0 >= mStart - 1 && q.x1 <= bx + 1);
+        if (multi) {
+          const digits = music.filter((g) => /\d/.test(g.ch) && g.y < st.top && g.y > st.top - 4 * s && g.x > multi.x0 - s && g.x < multi.x1 + s).sort((a, b) => a.x - b.x).map((g) => g.ch).join('');
+          const count = Number(digits) || 1;
+          const vStart = mStart === st.x0 ? Math.max(mStart, multi.x0 - 3 * s) : mStart;
+          const v = voltas.find((v) => vStart >= v.x0 - 5 * s && vStart < v.x1 - 2 * s);
+          for (let k = 0; k < count; k++) {
+            const m: Measure = { id: uid(), n: nextN++, notes: restsFor(cap) };
+            if (v) m.volta = v.n;
+            if (k === 0 && repeatStartX.some((x) => x > mStart - 2 * s && x < multi.x0)) m.repeatStart = true;
+            if (k === count - 1 && repeatEndX.some((x) => x > bx - 3 * s && x < bx + 2 * s)) m.repeatEnd = true;
+            capOf.set(m, cap); measures.push(m);
+          }
+          started = true;
+          return;
         }
         // acordes: se queda la nota más aguda
         const single = hs.filter((h, i) => { const dup = hs.findIndex((o) => Math.abs(o.x - h.x) < headW * 0.9); if (dup !== i) { chords++; return false; } return true; });
@@ -345,12 +366,13 @@ export function transcribe(pages: PageShapes[], opts: { title: string; transposi
         for (const r of mGlyphs.filter((g) => (RESTS[g.ch] || g.ch === '∑') && g.font === 'OpusStd' && g.size > headSize * 0.82)) {
           if (r.ch === '∑') { events.push({ x: r.x, kind: 'measureRest', y: r.y, glyph: r, dur: 'w', dots: 0, artic: new Set() }); continue; }
           const dots = mGlyphs.filter((g) => g.ch === '™' && !isRepeatDot(g) && g.x > r.x + 0.5 * s && g.x < r.x + 3 * s && Math.abs(g.y - r.y) < 2 * s).length;
-          events.push({ x: r.x, kind: 'rest', y: r.y, glyph: r, dur: RESTS[r.ch], dots: Math.min(dots, 1), artic: new Set() });
+          events.push({ x: r.x, kind: 'rest', y: r.y, glyph: r, dur: RESTS[r.ch], dots: Math.min(dots, 2), artic: new Set() });
         }
-        if (!events.length) {
-          // tramo vacío (cabecera sin notas o hueco entre barras dobles)
-          if (bi === bars.length - 1 && !started) return;
-          if (!mGlyphs.some((g) => g.x > firstEvX - 1)) return;
+        // signo de repetición de compás (%): se repite el compás anterior
+        const simile = !events.length && mGlyphs.some((g) => g.ch === '‘' && g.font === 'OpusStd') && measures.length > 0;
+        if (!events.length && !simile) {
+          // tramo sin figuras: cabecera, hueco entre barras dobles o compás/armadura de cortesía al final del sistema
+          return;
         }
         events.sort((a, b) => a.x - b.x);
         // dinámicas: grupos de letras bajo el pentagrama
@@ -361,8 +383,10 @@ export function transcribe(pages: PageShapes[], opts: { title: string; transposi
 
         const accMem = new Map<number, number>();
         const notes: Note[] = [];
+        const noteEv: Ev[] = [];
         for (const e of events) {
-          if (e.kind === 'measureRest') { notes.push(...restsFor(cap)); continue; }
+          if (e.kind === 'measureRest') { const rs = restsFor(cap); notes.push(...rs); rs.forEach(() => noteEv.push(e)); continue; }
+          noteEv.push(e);
           if (e.kind === 'rest') { notes.push({ id: uid(), rest: true, dur: e.dur, ...(e.dots ? { dots: e.dots } : {}) }); continue; }
           const idx = 4 * 7 + 2 + e.pos!;
           const step = STEPS[((idx % 7) + 7) % 7] as Step;
@@ -389,8 +413,9 @@ export function transcribe(pages: PageShapes[], opts: { title: string; transposi
           const n = notes[k] as any;
           if (n._tieTo == null) continue;
           const nx = notes.slice(k + 1).find((x) => !x.rest);
-          const ei = events.filter((e) => e.kind === 'note');
-          const target = ei.find((e) => Math.abs(e.x - n._tieTo) < 2.5 * s);
+          // la curva tiene que acabar en la nota siguiente (si acaba más lejos es una ligadura de expresión)
+          const nxEv = nx ? noteEv[notes.indexOf(nx)] : undefined;
+          const target = nxEv && Math.abs(nxEv.x - n._tieTo) < 2.5 * s;
           if (nx && target && nx.step === n.step && nx.octave === n.octave) n.tie = true;
           else if (!nx && n._tieTo > bx - 2 * s) pendingTie = { pos: events.filter((e) => e.kind === 'note').slice(-1)[0].pos! };
           delete n._tieTo;
@@ -399,43 +424,82 @@ export function transcribe(pages: PageShapes[], opts: { title: string; transposi
         const evIdx = events.map((e, k) => ({ e, k })).filter(({ e }) => e.kind !== 'measureRest');
         for (const t3 of triplets.filter((g) => g.x >= mStart && g.x < bx)) {
           let best: { a: number; b: number; d: number } | null = null;
+          // con corchete: el grupo es exactamente lo que abarca
+          const horiz = p.segs.filter((v) => Math.abs(v.y0 - v.y1) < 0.4 * s && Math.abs((v.y0 + v.y1) / 2 - (t3.y - 0.35 * t3.size)) < 0.5 * s && Math.abs(v.x1 - v.x0) > s && Math.abs(v.x1 - v.x0) < 25 * s);
+          const lb = horiz.find((v) => Math.max(v.x0, v.x1) < t3.x + 0.5 * s && Math.max(v.x0, v.x1) > t3.x - 1.5 * s);
+          const rb = horiz.find((v) => Math.min(v.x0, v.x1) > t3.x && Math.min(v.x0, v.x1) < t3.x + 2.5 * s);
+          if (lb && rb) {
+            const x0 = Math.min(lb.x0, lb.x1) - 1.3 * s; const x1 = Math.max(rb.x0, rb.x1) + 0.3 * s;
+            const inside = evIdx.map((v, k) => ({ ...v, i: k })).filter(({ e }) => e.x >= x0 && e.x <= x1);
+            if (inside.length) best = { a: inside[0].i, b: inside[inside.length - 1].i, d: 0 };
+          }
+          // primero grupos de figuras iguales (3 corcheas…); si no hay, grupos mixtos (corchea + silencio + 2 semicorcheas…)
+          for (const strict of [true, false]) {
+          if (best) break;
           for (let a = 0; a < evIdx.length; a++) for (let b = a; b < Math.min(evIdx.length, a + 6); b++) {
             const group = evIdx.slice(a, b + 1).map(({ k }) => notes[k]);
             if (!group.length || group.some((n) => n.triplet)) continue;
             const sum = group.reduce((acc, n) => acc + noteQuarters(n), 0);
-            // un tresillo son tres unidades de la figura más breve del grupo (3 corcheas, negra + corchea…)
+            // un tresillo ocupa tres unidades (3 corcheas, negra + corchea, corchea + silencio + 2 semicorcheas…)
             const unit = Math.min(...group.map((n) => noteQuarters(n)));
-            if (![0.75, 1.5, 3].some((v) => Math.abs(v - sum) < 1e-6) || Math.abs(sum - 3 * unit) > 1e-6) continue;
+            const longest = Math.max(...group.map((n) => noteQuarters(n)));
+            if (![0.75, 1.5, 3].some((v) => Math.abs(v - sum) < 1e-6)) continue;
+            if (strict ? Math.abs(sum - 3 * unit) > 1e-6 : longest > sum / 3 + 1e-6 || group.length < 4) continue;
             const cx = (evIdx[a].e.x + evIdx[b].e.x + headW) / 2;
             const d = Math.abs(cx - t3.x);
-            if (d < 4 * s && (!best || d < best.d)) best = { a, b, d };
+            if (d < (strict ? 4 : 2.5) * s && (!best || d < best.d)) best = { a, b, d };
+          }
           }
           if (best) for (let k = best.a; k <= best.b; k++) notes[evIdx[k].k].triplet = true;
         }
+        if (simile) {
+          const prev = measures[measures.length - 1];
+          notes.push(...prev.notes.map(({ id: _id, dyn: _dyn, ...n }) => ({ ...n, id: uid() })));
+        }
         const m: Measure = { id: uid(), n: nextN, notes };
         capOf.set(m, cap);
+        // una pieza nueva dentro de la misma página (título y compás nuevos) puede empezar con anacrusa
+        if (timeHere && mStart === st.x0 && measures.length) pickups.add(m);
         // el corchete suele empezar un poco antes de la barra del compás al que pertenece
-        const v = voltas.find((v) => mStart >= v.x0 - 5 * s && mStart < v.x1 - 2 * s);
+        // en el primer compás del sistema cuenta desde el final de la cabecera (clave, armadura y compás)
+        const vStart = mStart === st.x0 ? Math.max(mStart, Math.min(firstEvX, bx) - 3 * s) : mStart;
+        const v = voltas.find((v) => vStart >= v.x0 - 5 * s && vStart < v.x1 - 2 * s);
         if (v) m.volta = v.n;
         if (repeatStartX.some((x) => x > mStart - 2 * s && x < mStart + 2 * s) || repeatStartX.some((x) => x >= mStart && x < (events[0]?.x ?? bx))) m.repeatStart = true;
         if (repeatEndX.some((x) => x > bx - 3 * s && x < bx + 2 * s)) m.repeatEnd = true;
-        // número de compás impreso al principio del sistema: manda sobre el contador
-        if (mStart === st.x0 && mnum && Number(mnum) > 0 && measures.length) {
-          if (Number(mnum) !== nextN) { warnings.push(`compás ${nextN}: el PDF indica ${mnum}`); m.n = nextN = Number(mnum); }
+        // número de compás impreso: manda sobre el contador
+        const printed = measures.length ? mnumAt(mStart === st.x0 ? st.x0 : mStart) : 0;
+        if (printed > 0 && printed !== nextN) {
+          if (printed > nextN) { warnings.push(`compás ${nextN}: el PDF indica ${printed}`); m.n = nextN = printed; }
+          else if (!renumbered && nextN - printed <= 4) {
+            // el original no cuenta los primeros compases (espera o introducción): se desplaza lo anterior
+            const d = nextN - printed;
+            for (const x of measures) x.n -= d;
+            m.n = nextN = printed;
+          } else warnings.push(`compás ${nextN}: el PDF indica ${printed} (se mantiene la numeración seguida)`);
         }
+        if (printed > 0) renumbered = true;
         nextN++;
         started = true;
         measures.push(m);
       });
     }
   });
+  // errata frecuente: la casilla que sigue a una 1ª vez que cierra la repetición también lleva «1.»; es la 2ª vez
+  for (let i = 1; i < measures.length; i++) {
+    const pv = measures[i - 1];
+    if (measures[i].volta === 1 && pv.volta === 1 && pv.repeatEnd) {
+      warnings.push(`compás ${measures[i].n}: casilla «1.» tras la 1ª vez; se toma como 2ª vez`);
+      for (let k = i; k < measures.length && measures[k].volta === 1; k++) { measures[k].volta = 2; if (measures[k].repeatEnd) break; }
+    }
+  }
   const docTime: [number, number] = firstTime ?? [4, 4];
   if (!firstTime) warnings.push('No se ha encontrado el compás: se supone 4/4.');
   measures.forEach((m, i) => {
     const cap = capOf.get(m) ?? measureCapacity(docTime);
     const fill = m.notes.reduce((a, n) => a + noteQuarters(n), 0);
     // la anacrusa (primer compás incompleto) y el último compás pueden ser más cortos
-    if (Math.abs(fill - cap) > 1e-6 && !(fill < cap && (i === 0 || i === measures.length - 1))) review.push(m.n);
+    if (Math.abs(fill - cap) > 1e-6 && !(fill < cap && (i === 0 || i === measures.length - 1 || pickups.has(m)))) review.push(m.n);
   });
   if (chords) warnings.push(`${chords} notas dobles: se ha tomado la más aguda.`);
   const doc: ScoreDoc = { schema: 1, title: opts.title, clef: 'treble', key: firstKey ?? 0, time: docTime, tempo: tempo || 90, transposition: opts.transposition, measures };
