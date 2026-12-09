@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Mail, Phone, Music, KeyRound, Link2, Save, History, Shield, Lock } from '../components/icons';
-import { get, put, post } from '../lib/api';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Mail, Phone, Music, KeyRound, Link2, Save, History, Shield, Lock, Trash2 } from '../components/icons';
+import { get, put, post, del } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad, Spinner, ErrorBox, Field, Notice, Modal, useToast } from '../components/ui';
 import { initials, assignmentLabel, fmtDate, fmtDateTime } from '../lib/format';
@@ -13,6 +13,7 @@ export default function MemberDetail() {
   const { id } = useParams();
   const { can, catalog, me } = useAuth();
   const toast = useToast();
+  const nav = useNavigate();
   const m = useLoad(() => get(`/members/${id}`), [id]);
   const ach = useAchievements(id);
   const [assign, setAssign] = useState<any[] | null>(null);
@@ -35,6 +36,13 @@ export default function MemberDetail() {
             {x.joined_at && <span className="badge">Desde {fmtDate(x.joined_at)}</span>}
             {x.assignments.map((a: any) => <span key={a.id} className="badge"><Music size={11} /> {assignmentLabel(a)}{a.is_default ? ' (principal)' : ''}</span>)}
           </div>
+          {manage && x.id !== me?.id && (x.role !== 'director' || isDirector) && (
+            <button className="btn sm danger" style={{ alignSelf: 'flex-start' }} onClick={async () => {
+              if (!confirm(`¿Eliminar a ${x.name} de la banda? Ya no podrá entrar en la app.`)) return;
+              try { const r = await del<{ mode: string }>(`/members/${id}`); toast({ kind: 'ok', text: r.mode === 'borrado' ? `${x.name} eliminado.` : `${x.name} dado de baja (se guarda su historial de asistencia).` }); nav('/componentes'); }
+              catch (e) { toast({ kind: 'error', text: (e as Error).message }); }
+            }}><Trash2 size={15} /> Eliminar de la banda</button>
+          )}
           <div className="row small muted">{x.email && <span><Mail size={13} /> {x.email}</span>}{x.phone && <span><Phone size={13} /> {x.phone}</span>}{!x.email && <span className="xs faint"><Lock size={12} /> Contacto no compartido</span>}</div>
         </div>
       </div>
