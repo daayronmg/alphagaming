@@ -10,12 +10,13 @@ const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 export function LocationGate() {
   const [state, setState] = useState<'ok' | 'ask' | 'denied'>('ok');
   const [busy, setBusy] = useState(false);
+  const [tries, setTries] = useState(0);
 
   const ask = () => new Promise<void>((done) => {
     setBusy(true);
     navigator.geolocation.getCurrentPosition(
       () => { remember(); setState('ok'); setBusy(false); done(); },
-      (e) => { setState(e.code === 1 ? 'denied' : remembered() ? 'ok' : 'ask'); setBusy(false); done(); },
+      (e) => { setState(e.code === 1 ? 'denied' : remembered() ? 'ok' : 'ask'); setTries((t) => t + 1); setBusy(false); done(); },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 },
     );
   });
@@ -53,16 +54,23 @@ export function LocationGate() {
               </ol>
             ) : (
               <ol>
-                <li>Activa la <b>Ubicación</b> del móvil (desliza desde arriba).</li>
-                <li>En Chrome: toca el <b>candado</b> (o ⋮ → <b>Información del sitio</b>) → <b>Permisos</b> → <b>Ubicación: Permitir</b>.</li>
-                <li>Vuelve aquí y pulsa el botón.</li>
+                <li>Activa la <b>Ubicación</b> del móvil (desliza desde arriba y toca el icono de ubicación).</li>
+                <li>Abre <b>Ajustes</b> del móvil → <b>Aplicaciones</b> → <b>Chrome</b> → <b>Permisos</b> → <b>Ubicación</b> → <b>Permitir solo mientras se usa la app</b>.</li>
+                <li>En Chrome: <b>⋮</b> → <b>Configuración</b> → <b>Configuración de sitios</b> → <b>Ubicación</b>: que esté activada y que <b>bandaestrella.es</b> no salga en <b>Bloqueados</b> (si sale, tócalo → <b>Permitir</b>).</li>
+                <li>Vuelve aquí y pulsa <b>Recargar</b>.</li>
               </ol>
             )}
           </div>
         )}
+        {state === 'denied' && tries > 0 && !busy && (
+          <p className="geo-gate-still">Sigue bloqueada en este móvil. Revisa los pasos de arriba (sobre todo el 2 y el 3) y pulsa <b>Recargar</b>.</p>
+        )}
         <button className="btn primary" style={{ width: '100%', minHeight: 50, fontSize: 17 }} disabled={busy} onClick={() => void ask()}>
           {busy ? 'Comprobando…' : state === 'denied' ? 'Ya la he activado' : 'Activar ubicación'}
         </button>
+        {state === 'denied' && (
+          <button className="btn" style={{ width: '100%', minHeight: 46, marginTop: 10 }} onClick={() => location.reload()}>Recargar</button>
+        )}
       </div>
     </div>
   );
