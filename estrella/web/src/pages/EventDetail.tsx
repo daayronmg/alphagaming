@@ -10,6 +10,7 @@ import { useLoad, Spinner, ErrorBox, Notice, Modal, Field, useToast, Tabs } from
 import { useRealtime, useChannel } from '../lib/realtime';
 import { EVENT_TYPES, ATT_LABEL, fmtDateLong, fmtTime, fmtDateTime, fmtDate } from '../lib/format';
 import { EventForm } from './Calendar';
+import { Arrivals } from '../components/Arrivals';
 
 export default function EventDetail() {
   const { id } = useParams();
@@ -111,6 +112,7 @@ export default function EventDetail() {
                   {manage && <a className="btn sm" href={`/api/events/${id}/export.csv`}><Download size={15} /> CSV</a>}
                 </div>
               </div>
+              <Arrivals roster={e.roster} />
               <div className="att-list">{e.roster.map((r: any) => (
                 <div key={r.id} className="att-row">
                   <div className="row between nowrap" style={{ gap: 8 }}>
@@ -118,7 +120,7 @@ export default function EventDetail() {
                     {r.rsvp ? <span className={`badge ${r.rsvp.response === 'asistire' ? 'ok' : 'danger'}`} title={r.rsvp.reason ?? ''}>{r.rsvp.response === 'asistire' ? 'Dijo que va' : `No va${r.rsvp.reason ? ': ' + r.rsvp.reason : ''}`}</span> : <span className="badge">Sin responder</span>}
                   </div>
                   <div className="att-btns">{['presente', 'retraso', 'ausente', 'justificada'].map((s) => <button key={s} className={`${s} ${r.attendance?.status === s ? 'on' : ''}`} onClick={() => mark(r.id, s)}>{ATT_LABEL[s]}{s === 'retraso' && r.attendance?.status === s && r.attendance.minutes_late ? ` ${r.attendance.minutes_late}'` : ''}</button>)}</div>
-                  {r.attendance && <div className="xs faint">{r.attendance.method === 'qr' ? 'QR' : r.attendance.method === 'gps' ? '📍 Fichado al llegar' : r.attendance.recorded_by_name} · {fmtTime(r.attendance.recorded_at)}</div>}
+                  {r.attendance && <div className={`xs ${r.attendance.status === 'retraso' ? 'arr-late-txt' : 'faint'}`}>{['qr', 'gps'].includes(r.attendance.method) ? `Llegó a las ${fmtTime(r.attendance.recorded_at)}` : `${r.attendance.recorded_by_name} · ${fmtTime(r.attendance.recorded_at)}`}{r.attendance.status === 'retraso' && r.attendance.minutes_late ? ` · ${r.attendance.minutes_late} min tarde` : ''}</div>}
                 </div>
               ))}</div>
               <p className="xs faint">Solo la dirección y los responsables autorizados modifican el registro oficial. Cada cambio queda en el historial.</p>
