@@ -27,14 +27,19 @@ export function autoFollowEnabled() { return localStorage.getItem('estrella.auto
 function ConnBadge() {
   const s = useConn();
   const [queued, setQueued] = useState(0);
+  // solo avisa si lleva un rato sin conexión (al abrir la app o cambiar de red se reconecta sola en unos segundos)
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    if (s === 'conectado') { setLost(false); return; }
+    const t = setTimeout(() => setLost(true), 15000);
+    return () => clearTimeout(t);
+  }, [s]);
   useEffect(() => { pending().then((p) => setQueued(p.length)); return onOutbox(setQueued); }, []);
+  if (!queued && !lost) return null;
   return (
-    <div className="row" style={{ gap: 6 }} title={s === 'conectado' ? `Conectado · latencia ${Math.round(rt.rtt)} ms` : s}>
+    <div className="row" style={{ gap: 6 }}>
       {queued > 0 && <span className="badge warn"><CloudUpload size={13} /> {queued} pendiente{queued > 1 ? 's' : ''}</span>}
-      <span className={`badge ${s === 'conectado' ? 'ok' : s === 'conectando' ? 'warn' : 'danger'}`} data-testid="conn-status">
-        {s === 'conectado' ? <Wifi size={13} /> : s === 'conectando' ? <RefreshCw size={13} /> : <WifiOff size={13} />}
-        <span className="hide-sm">{s === 'conectado' ? 'En línea' : s === 'conectando' ? 'Conectando' : 'Sin conexión'}</span>
-      </span>
+      {lost && <span className="badge danger" data-testid="conn-status"><WifiOff size={13} /> <span className="hide-sm">Sin conexión</span></span>}
     </div>
   );
 }
