@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { Trophy } from '../components/icons';
 import { Spinner, ErrorBox } from '../components/ui';
 import { AchievementGrid, useAchievements, markAchievementsSeen } from '../components/Achievements';
@@ -23,7 +22,6 @@ export default function AchievementsPage() {
           <div className="xs faint" style={{ marginTop: 6 }}>{gold ? `${gold} de oro · ` : ''}Se ganan yendo a los ensayos, estudiando y participando. Se actualizan solos.</div>
         </div>
       </div>
-      <Link to="/ranking" className="btn" style={{ justifyContent: 'center' }}>🏆 Ver el ranking de asistencia</Link>
       <AchievementGrid set={d.data} />
     </div>
   );

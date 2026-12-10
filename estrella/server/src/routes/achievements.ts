@@ -85,27 +85,6 @@ export async function achievementsFor(userId: string) {
 
 achievementsRouter.get('/', h(async (req, res) => { res.json(await achievementsFor(req.user!.id)); }));
 
-/** Ranking de asistencia de la temporada (desde el 1 de septiembre): cuenta presente y con retraso. Lo ve toda la banda. */
-achievementsRouter.get('/ranking', h(async (req, res) => {
-  const now = new Date();
-  const from = new Date(now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1, 8, 1);
-  const rows = await q<any>(`select u.id, u.name, u.photo_file_id,
-      (select s.name from user_assignments ua join instruments i on i.id = ua.instrument_id join sections s on s.id = i.section_id
-        where ua.user_id = u.id order by ua.is_default desc limit 1) as section,
-      count(*) filter (where a.status in ('presente','retraso'))::int as asistencias,
-      count(*) filter (where a.status = 'retraso')::int as retrasos,
-      count(*) filter (where a.status <> 'justificada')::int as contables
-    from users u join attendance a on a.user_id = u.id join events e on e.id = a.event_id
-    where u.status = 'active' and e.starts_at >= $1 and e.starts_at <= now()
-    group by u.id order by asistencias desc, retrasos asc, u.name`, [from]);
-  let pos = 0, prev = -1;
-  const ranked = rows.filter((r) => r.asistencias > 0).map((r, i) => {
-    if (r.asistencias !== prev) { pos = i + 1; prev = r.asistencias; }
-    return { pos, id: r.id, name: r.name, photo_file_id: r.photo_file_id, section: r.section, asistencias: r.asistencias, retrasos: r.retrasos,
-      pct: r.contables ? Math.round((r.asistencias / r.contables) * 100) : 0 };
-  });
-  res.json({ from: from.toISOString(), rows: ranked, me: ranked.find((r) => r.id === req.user!.id) ?? null });
-}));
 
 // la dirección puede ver los logros de cualquier componente (en su ficha)
 achievementsRouter.get('/:userId', h(async (req, res) => {
