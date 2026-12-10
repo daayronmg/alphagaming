@@ -11,6 +11,7 @@ import { OfflineDownload } from '../components/OfflineDownload';
 import { AchievementsCard } from '../components/Achievements';
 import { QrScanner } from '../components/QrScanner';
 import { Arrivals } from '../components/Arrivals';
+import { VoiceBreakdown } from '../components/VoiceBreakdown';
 
 const REASONS = ['Trabajo', 'Estoy enfermo/a', 'Estudios', 'Viaje', 'Asunto familiar'];
 
@@ -185,6 +186,7 @@ function RsvpSummary({ eventId }: { eventId: string }) {
         </div>
       )}
       {pending.length > 0 && <div className="xs faint">Sin responder: {pending.map((r) => r.name.split(' ')[0]).join(', ')}</div>}
+      <VoiceBreakdown roster={roster} />
       {today && <Arrivals roster={roster} compact />}
     </div>
   );
