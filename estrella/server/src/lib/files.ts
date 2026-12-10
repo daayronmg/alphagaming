@@ -74,6 +74,8 @@ export async function canAccessFile(user: AuthUser, fileId: string): Promise<boo
     select 1 from settings where key = 'branding' and value->>'logoFileId' = $1::text union all
     select 1 from users where photo_file_id = $1 limit 1`, [fileId]);
   if (musical) return true;
+  const ann = await one<any>('select section_ids from announcements where $1 = any(image_ids) limit 1', [fileId]);
+  if (ann && (ann.section_ids.length === 0 || ann.section_ids.some((s: number) => user.sectionIds.includes(s)))) return true;
   const doc = await one<any>('select section_ids, restricted from documents where file_id = $1', [fileId]);
   if (doc && !doc.restricted && (doc.section_ids.length === 0 || doc.section_ids.some((s: number) => user.sectionIds.includes(s)))) return true;
   // Archivos de dudas: el autor o, si la duda es compartida, quien pueda verla

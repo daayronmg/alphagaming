@@ -553,3 +553,30 @@ test('QR fijo de la entrada: ficha en el ensayo de ahora; un componente no ve el
   assert.equal((await a('/events/fichar', 'POST', { code })).status, 400);
   await pool.query(`update events set status = 'cancelado' where id = $1`, [ev.data.id]);
 });
+
+test('avisos con fotos: la dirección sube la foto y la adjunta; la banda la ve; un componente no sube', async () => {
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a5ee0000000049454e44ae426082', 'hex');
+  const up = async (email: string) => {
+    const fd = new FormData(); fd.append('image', new Blob([png], { type: 'image/png' }), 'cartel.png');
+    return fetch(`${base}/comms/announcements/image`, { method: 'POST', headers: { cookie: await cookieOf(email), 'x-estrella': '1' }, body: fd });
+  };
+  assert.equal((await up('componente.a@estrella.demo')).status, 403);
+  const r = await up('emilio@estrella.demo');
+  assert.equal(r.status, 200);
+  const { id } = await r.json();
+  const emilio = await login('emilio@estrella.demo');
+  const a = await login('componente.a@estrella.demo');
+  // antes de publicarla, un componente no la ve
+  assert.equal((await a(`/files/${id}`)).status, 404);
+  const ann = await emilio('/comms/announcements', 'POST', { title: 'Cartel del concierto', body: 'Mirad el cartel', image_ids: [id] });
+  assert.equal(ann.status, 200);
+  assert.deepEqual(ann.data.image_ids, [id]);
+  assert.equal((await a(`/files/${id}`)).status, 200);
+  const list = (await a('/comms/announcements')).data;
+  assert.deepEqual(list.find((x: any) => x.id === ann.data.id).image_ids, [id]);
+  // no se puede adjuntar una foto que no es tuya
+  const c = await login('componente.c@estrella.demo');
+  const bad = await c('/comms/announcements', 'POST', { title: 'Copia', body: 'x', image_ids: [id], section_ids: [1] });
+  assert.ok([400, 403].includes(bad.status));
+  await emilio(`/comms/announcements/${ann.data.id}`, 'DELETE');
+});
