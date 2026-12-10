@@ -36,12 +36,15 @@ export default function EventDetail() {
     try { await put(`/events/${id}/rsvp`, { response, reason }); ev.reload(); } catch (x) { toast({ kind: 'error', text: (x as Error).message }); }
   };
   const mark = async (user_id: string, status: string) => {
+    const cur = (e.roster ?? []).find((r: any) => r.id === user_id)?.attendance?.status;
+    if (cur === status) status = 'pendiente'; // tocar otra vez el mismo botón lo quita
+    else if (new Date(e.call_at ?? e.starts_at).getTime() - Date.now() > 2 * 3600_000 && !confirm('El ensayo aún no ha empezado. ¿Marcarlo igualmente?')) return;
     let minutes_late: number | null = null;
     if (status === 'retraso') minutes_late = Number(prompt('Minutos de retraso:', '5') || 0);
     try { await put(`/events/${id}/attendance`, [{ user_id, status, minutes_late }]); ev.reload(); } catch (x) { toast({ kind: 'error', text: (x as Error).message }); }
   };
   const markAll = async (status: string) => {
-    const pending = (e.roster ?? []).filter((r: any) => !r.attendance);
+    const pending = (e.roster ?? []).filter((r: any) => !r.attendance || r.attendance.status === 'pendiente');
     if (!pending.length) return;
     await put(`/events/${id}/attendance`, pending.map((r: any) => ({ user_id: r.id, status: r.rsvp?.response === 'no_asistire' && status === 'ausente' ? 'justificada' : status })));
     ev.reload();
