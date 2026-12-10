@@ -10,6 +10,7 @@ import { useRealtime } from '../lib/realtime';
 import { OfflineDownload } from '../components/OfflineDownload';
 import { AchievementsCard } from '../components/Achievements';
 import { QrScanner } from '../components/QrScanner';
+import { Arrivals } from '../components/Arrivals';
 
 const REASONS = ['Trabajo', 'Estoy enfermo/a', 'Estudios', 'Viaje', 'Asunto familiar'];
 
@@ -164,8 +165,9 @@ const greeting = () => { const h = new Date().getHours(); return h < 13 ? 'Bueno
 /** Para la dirección: quién va, quién no (con su motivo) y quién no ha contestado al próximo ensayo. */
 function RsvpSummary({ eventId }: { eventId: string }) {
   const ev = useLoad(() => get<any>(`/events/${eventId}`), [eventId]);
-  useRealtime((m) => { if (m.t === 'rsvp' && m.eventId === eventId) ev.reload(); }, [eventId]);
+  useRealtime((m) => { if ((m.t === 'rsvp' || m.t === 'attendance:changed') && m.eventId === eventId) ev.reload(); }, [eventId]);
   const roster: any[] = ev.data?.roster ?? [];
+  const today = ev.data && new Date(ev.data.starts_at).toDateString() === new Date().toDateString();
   if (!roster.length) return null;
   const yes = roster.filter((r) => r.rsvp?.response === 'asistire');
   const no = roster.filter((r) => r.rsvp?.response === 'no_asistire');
@@ -183,6 +185,7 @@ function RsvpSummary({ eventId }: { eventId: string }) {
         </div>
       )}
       {pending.length > 0 && <div className="xs faint">Sin responder: {pending.map((r) => r.name.split(' ')[0]).join(', ')}</div>}
+      {today && <Arrivals roster={roster} compact />}
     </div>
   );
 }

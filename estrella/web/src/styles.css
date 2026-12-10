@@ -802,3 +802,12 @@ html.solo-route .main { margin: 0 !important; }
   .qr-poster p { font-size: 15pt; }
 }
 .scan-cta { width: 100%; justify-content: center; min-height: 58px; font-size: 1.1rem; border-radius: 16px; }
+
+/* Llegadas */
+.arr-list { display: grid; gap: 4px; }
+.arr-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; background: var(--surface-2); font-size: .92rem; }
+.arr-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text-2); flex: none; }
+.arr-late { flex: none; font-size: .82rem; color: var(--ok); font-weight: 600; }
+.arr-row.late { background: color-mix(in srgb, var(--danger) 12%, var(--surface-2)); }
+.arr-row.late .arr-late { color: var(--danger); font-weight: 800; }
+.arr-late-txt { color: var(--danger); font-weight: 700; }
