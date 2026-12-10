@@ -45,6 +45,61 @@ eventsRouter.get('/', h(async (req, res) => {
   res.json(rows.filter((e) => isStaff(user) || can(user, 'events.manage') || convoked(user, e)).map(({ checkin_secret, summary, ...e }) => ({ ...e, convoked: convoked(user, e), has_summary: !!summary })));
 }));
 
+// ===== Fichaje por ubicación =====
+// El local de ensayo (lo guarda la dirección estando allí). Los ensayos se fichan solos si el móvil está dentro del radio.
+type Place = { lat: number; lng: number; radius: number; name?: string | null };
+async function rehearsalPlace(): Promise<Place | null> {
+  const r = await one<any>(`select value from settings where key = 'lugar_ensayo'`);
+  return r?.value ?? null;
+}
+function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const checkinWindow = (e: any) => ({
+  start: new Date(e.call_at ?? e.starts_at).getTime() - 60 * 60_000,
+  end: new Date(e.ends_at ?? new Date(new Date(e.starts_at).getTime() + 4 * 3600_000)).getTime(),
+});
+eventsRouter.get('/lugar-ensayo', h(async (_req, res) => { res.json(await rehearsalPlace()); }));
+eventsRouter.put('/lugar-ensayo', manage, h(async (req, res) => {
+  const b = parse(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), radius: z.number().int().min(50).max(1000).default(150), name: z.string().max(120).nullable().optional() }), req.body);
+  await q(`insert into settings(key, value) values ('lugar_ensayo', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify(b)]);
+  res.json(b);
+}));
+/** Ensayos de ahora mismo en los que me tocaría fichar (para que el móvil solo pida la ubicación cuando hace falta). */
+eventsRouter.get('/fichaje/pendiente', h(async (req, res) => {
+  if (!(await rehearsalPlace())) return res.json([]);
+  const rows = await q<any>(`select e.id, e.title, e.type, e.section_ids, e.starts_at, e.call_at, e.ends_at, att.status as my_attendance
+    from events e left join attendance att on att.event_id = e.id and att.user_id = $1
+    where e.type = 'ensayo' and e.status = 'programado' and e.starts_at between now() - interval '6 hours' and now() + interval '2 hours'`, [req.user!.id]);
+  const now = Date.now();
+  res.json(rows.filter((e) => convoked(req.user!, e) && !['presente', 'retraso'].includes(e.my_attendance) && (() => { const w = checkinWindow(e); return now >= w.start && now <= w.end; })())
+    .map((e) => ({ id: e.id, title: e.title })));
+}));
+eventsRouter.post('/:id/fichaje', h(async (req, res) => {
+  const b = parse(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100000).default(0) }), req.body);
+  const e = await one<any>('select * from events where id = $1', [req.params.id]);
+  if (!e || !convoked(req.user!, e)) throw new HttpError(404, 'Evento no encontrado.');
+  if (e.type !== 'ensayo' || e.status !== 'programado') throw new HttpError(400, 'Este evento no se ficha por ubicación.');
+  const place = await rehearsalPlace();
+  if (!place) throw new HttpError(400, 'La dirección aún no ha guardado el local de ensayo.');
+  const now = Date.now(), w = checkinWindow(e);
+  if (now < w.start || now > w.end) throw new HttpError(400, 'Solo se puede fichar durante el ensayo.');
+  if (b.accuracy > 300) return res.json({ ok: false, reason: 'imprecisa' });
+  const d = distanceM(place, b);
+  if (d > place.radius + Math.min(b.accuracy, 100)) return res.json({ ok: false, reason: 'lejos', distance: Math.round(d) });
+  const existing = await one<any>('select status from attendance where event_id = $1 and user_id = $2', [e.id, req.user!.id]);
+  if (existing && ['presente', 'retraso'].includes(existing.status)) return res.json({ ok: true, duplicate: true, status: existing.status });
+  const late = Math.floor((now - new Date(e.call_at ?? e.starts_at).getTime()) / 60_000);
+  const status = late > 5 ? 'retraso' : 'presente';
+  await recordAttendance(e.id, req.user!.id, status, status === 'retraso' ? late : null, null, req.user!.id, 'gps');
+  hub.toStaff({ t: 'attendance:changed', eventId: e.id });
+  hub.toUser(req.user!.id, { t: 'attendance', eventId: e.id, status });
+  res.json({ ok: true, status, minutes_late: status === 'retraso' ? late : null, title: e.title });
+}));
+
 eventsRouter.get('/:id', h(async (req, res) => {
   const e = await one<any>(`select e.*, u.name as responsible_name from events e left join users u on u.id = e.responsible_id where e.id = $1`, [req.params.id]);
   if (!e) throw new HttpError(404, 'Evento no encontrado.');
@@ -161,7 +216,7 @@ async function assertCanRecord(user: AuthUser, eventId: string, userIds: string[
   }
 }
 
-async function recordAttendance(eventId: string, userId: string, status: string, minutesLate: number | null, note: string | null, by: string, method: 'manual' | 'qr') {
+async function recordAttendance(eventId: string, userId: string, status: string, minutesLate: number | null, note: string | null, by: string, method: 'manual' | 'qr' | 'gps') {
   const old = await one<any>('select status from attendance where event_id = $1 and user_id = $2', [eventId, userId]);
   await q(`insert into attendance(event_id, user_id, status, minutes_late, note, method, recorded_by) values ($1,$2,$3,$4,$5,$6,$7)
     on conflict (event_id, user_id) do update set status = excluded.status, minutes_late = excluded.minutes_late, note = excluded.note, method = excluded.method, recorded_by = excluded.recorded_by, recorded_at = now()`,

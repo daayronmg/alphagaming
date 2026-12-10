@@ -79,7 +79,7 @@ export default function EventDetail() {
           <div className="row"><button className={`btn lg ${e.my.rsvp?.response === 'asistire' ? 'on' : ''}`} onClick={() => rsvp('asistire')}><Check size={18} /> Asistiré</button><button className={`btn lg ${e.my.rsvp?.response === 'no_asistire' ? 'on' : ''}`} onClick={() => rsvp('no_asistire')}><X size={18} /> No asistiré</button></div>
         </div>
       )}
-      {e.my.attendance && <Notice kind={e.my.attendance.status === 'presente' ? 'ok' : 'info'} title={`Registro oficial: ${ATT_LABEL[e.my.attendance.status]}`}>{e.my.attendance.minutes_late ? `${e.my.attendance.minutes_late} min de retraso · ` : ''}Registrado por la dirección ({e.my.attendance.method === 'qr' ? 'código QR' : 'manual'}). Si no es correcto, habla con tu responsable.</Notice>}
+      {e.my.attendance && <Notice kind={e.my.attendance.status === 'presente' ? 'ok' : 'info'} title={`Registro oficial: ${ATT_LABEL[e.my.attendance.status]}`}>{e.my.attendance.minutes_late ? `${e.my.attendance.minutes_late} min de retraso · ` : ''}{e.my.attendance.method === 'gps' ? 'Fichado automáticamente al llegar al local.' : `Registrado por la dirección (${e.my.attendance.method === 'qr' ? 'código QR' : 'manual'}).`} Si no es correcto, habla con tu responsable.</Notice>}
 
       <div className="grid cols-2" style={{ alignItems: 'start' }}>
         <div className="card">
@@ -118,7 +118,7 @@ export default function EventDetail() {
                     {r.rsvp ? <span className={`badge ${r.rsvp.response === 'asistire' ? 'ok' : 'danger'}`} title={r.rsvp.reason ?? ''}>{r.rsvp.response === 'asistire' ? 'Dijo que va' : `No va${r.rsvp.reason ? ': ' + r.rsvp.reason : ''}`}</span> : <span className="badge">Sin responder</span>}
                   </div>
                   <div className="att-btns">{['presente', 'retraso', 'ausente', 'justificada'].map((s) => <button key={s} className={`${s} ${r.attendance?.status === s ? 'on' : ''}`} onClick={() => mark(r.id, s)}>{ATT_LABEL[s]}{s === 'retraso' && r.attendance?.status === s && r.attendance.minutes_late ? ` ${r.attendance.minutes_late}'` : ''}</button>)}</div>
-                  {r.attendance && <div className="xs faint">{r.attendance.method === 'qr' ? 'QR' : r.attendance.recorded_by_name} · {fmtTime(r.attendance.recorded_at)}</div>}
+                  {r.attendance && <div className="xs faint">{r.attendance.method === 'qr' ? 'QR' : r.attendance.method === 'gps' ? '📍 Fichado al llegar' : r.attendance.recorded_by_name} · {fmtTime(r.attendance.recorded_at)}</div>}
                 </div>
               ))}</div>
               <p className="xs faint">Solo la dirección y los responsables autorizados modifican el registro oficial. Cada cambio queda en el historial.</p>
