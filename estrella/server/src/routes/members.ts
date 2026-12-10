@@ -153,6 +153,7 @@ async function inviteFor(userId: string, email: string, createdBy: string, db?: 
 
 membersRouter.post('/', requirePerm('members.manage'), h(async (req, res) => {
   const b = parse(memberBody, req.body);
+  if (req.user!.role !== 'director' && (b.role !== 'member' || b.permissions?.length)) throw new HttpError(403, 'Solo la dirección asigna roles y permisos.');
   const assignments = normalizeAssignments(b.assignments);
   const r = await tx(async (c) => {
     await checkVoiceBelongs(assignments, c);
@@ -174,6 +175,7 @@ membersRouter.put('/:id', requirePerm('members.manage'), h(async (req, res) => {
   if (!target) throw new HttpError(404, 'Componente no encontrado.');
   if (target.role === 'director' && req.user!.role !== 'director') throw new HttpError(403, 'Solo la dirección puede modificar la ficha de dirección.');
   if (b.permissions && req.user!.role !== 'director') throw new HttpError(403, 'Solo la dirección concede permisos especiales.');
+  if (b.role && req.user!.role !== 'director') throw new HttpError(403, 'Solo la dirección asigna roles.');
   await q(`update users set name = coalesce($2,name), email = coalesce(lower($3),email), role = case when role = 'director' then role else coalesce($4,role) end,
       status = coalesce($5,status), joined_at = coalesce($6,joined_at), phone = coalesce($7,phone), permissions = coalesce($8,permissions),
       left_at = case when $5 = 'baja' then coalesce(left_at, current_date) when $5 is not null then null else left_at end
