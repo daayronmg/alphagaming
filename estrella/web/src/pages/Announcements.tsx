@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Megaphone, Plus, Siren, FileText, Upload, Trash2, Eye, Check } from '../components/icons';
+import { Megaphone, Plus, Siren, FileText, Upload, Trash2, Eye, Check, ImagePlus, X } from '../components/icons';
 import { get, post, del, upload, fileUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad, Modal, Field, useToast, Tabs, Empty, Notice } from '../components/ui';
@@ -42,6 +42,11 @@ export default function Announcements() {
                 <span className="xs faint">{a.author_name} · {fmtRelative(a.created_at)}</span>
               </div>
               <p className="pre">{a.body}</p>
+              {a.image_ids?.length > 0 && (
+                <div className={`ann-photos n${Math.min(a.image_ids.length, 3)}`}>
+                  {a.image_ids.map((fid: string) => <a key={fid} href={fileUrl(fid)} target="_blank" rel="noreferrer"><img src={fileUrl(fid)} alt="" loading="lazy" /></a>)}
+                </div>
+              )}
               <div className="row">
                 {a.read ? <span className="badge ok"><Check size={12} /> Leído</span> : <button className="btn sm" onClick={() => markRead(a.id)}><Check size={14} /> Confirmar lectura</button>}
                 {(a.author_id === me?.id || me?.role === 'director') && <><button className="btn sm ghost" onClick={() => setReads(a.id)}><Eye size={14} /> {a.read_count} lecturas</button><button className="btn sm ghost" onClick={async () => { if (confirm('¿Eliminar el aviso?')) { await del(`/comms/announcements/${a.id}`); list.reload(); } }}><Trash2 size={14} /></button></>}
@@ -75,11 +80,31 @@ function NewAnnouncement({ struct, onClose, onDone }: { struct: any[]; onClose: 
   const all = can('announce.all');
   const mine = me?.leaderOf.filter((l) => l.permissions.includes('announce')).map((l) => l.section_id) ?? [];
   const [f, setF] = useState({ title: '', body: '', urgent: false, section_ids: all ? [] as number[] : mine });
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [sending, setSending] = useState(0);
+  const addPhotos = async (files: FileList | null) => {
+    for (const file of Array.from(files ?? []).slice(0, 8 - photos.length)) {
+      setSending((n) => n + 1);
+      try {
+        const fd = new FormData(); fd.append('image', await shrinkPhoto(file), 'foto.jpg');
+        const r = await upload<{ id: string }>('/comms/announcements/image', fd);
+        setPhotos((p) => [...p, r.id]);
+      } catch (e) { toast({ kind: 'error', text: (e as Error).message }); }
+      finally { setSending((n) => n - 1); }
+    }
+  };
   return (
-    <Modal title="Nuevo aviso" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className={`btn ${f.urgent ? 'danger' : 'primary'}`} disabled={!f.title || !f.body} onClick={async () => { try { await post('/comms/announcements', { ...f, category: f.urgent ? 'direccion' : f.section_ids.length ? 'seccion' : 'aviso' }); onDone(); } catch (e) { toast({ kind: 'error', text: (e as Error).message }); } }}>Publicar</button></>}>
+    <Modal title="Nuevo aviso" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className={`btn ${f.urgent ? 'danger' : 'primary'}`} disabled={!f.title || !f.body || sending > 0} onClick={async () => { try { await post('/comms/announcements', { ...f, image_ids: photos, category: f.urgent ? 'direccion' : f.section_ids.length ? 'seccion' : 'aviso' }); onDone(); } catch (e) { toast({ kind: 'error', text: (e as Error).message }); } }}>Publicar</button></>}>
       <div className="stack">
         <Field label="Título"><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
         <Field label="Mensaje"><textarea className="input" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
+        <div className="stack sm">
+          <div className="ann-photos edit">
+            {photos.map((id) => <div key={id} className="ann-thumb"><img src={fileUrl(id)} alt="" /><button className="btn icon sm" aria-label="Quitar foto" onClick={() => setPhotos(photos.filter((x) => x !== id))}><X size={14} /></button></div>)}
+            {sending > 0 && <div className="ann-thumb loading">Subiendo…</div>}
+          </div>
+          {photos.length < 8 && <label className="btn" style={{ alignSelf: 'flex-start', cursor: 'pointer' }}><ImagePlus size={18} /> Añadir fotos<input type="file" accept="image/*" multiple hidden onChange={(e) => { void addPhotos(e.target.files); e.target.value = ''; }} /></label>}
+        </div>
         <Field label="Destinatarios"><div className="chips">
           {all && <button className={`chip ${!f.section_ids.length ? 'on' : ''}`} onClick={() => setF({ ...f, section_ids: [] })}>Toda la banda</button>}
           {struct.filter((s) => all || mine.includes(s.id)).map((s) => <button key={s.id} className={`chip ${f.section_ids.includes(s.id) ? 'on' : ''}`} onClick={() => setF({ ...f, section_ids: f.section_ids.includes(s.id) ? f.section_ids.filter((x) => x !== s.id) : [...f.section_ids, s.id] })}>{s.name}</button>)}
@@ -119,4 +144,15 @@ function DocUpload({ struct, onClose, onDone }: { struct: any[]; onClose: () => 
       </div>
     </Modal>
   );
+}
+
+/** Reduce la foto (máx. 1600 px, JPEG) para que suba rápido con datos móviles. */
+async function shrinkPhoto(file: File): Promise<Blob> {
+  const img = await createImageBitmap(file).catch(() => null);
+  if (!img) return file;
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob((b) => ok(b ?? file), 'image/jpeg', 0.85));
 }

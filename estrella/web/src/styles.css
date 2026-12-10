@@ -811,3 +811,15 @@ html.solo-route .main { margin: 0 !important; }
 .arr-row.late { background: color-mix(in srgb, var(--danger) 12%, var(--surface-2)); }
 .arr-row.late .arr-late { color: var(--danger); font-weight: 800; }
 .arr-late-txt { color: var(--danger); font-weight: 700; }
+
+/* Fotos en los avisos */
+.ann-photos { display: grid; gap: 6px; grid-template-columns: repeat(2, 1fr); }
+.ann-photos.n1 { grid-template-columns: 1fr; }
+.ann-photos.n3 { grid-template-columns: repeat(3, 1fr); }
+.ann-photos img { width: 100%; height: 100%; max-height: 420px; object-fit: cover; border-radius: 12px; display: block; background: var(--surface-2); }
+.ann-photos.n1 img { object-fit: contain; }
+.ann-photos.edit { grid-template-columns: repeat(4, 1fr); }
+.ann-thumb { position: relative; aspect-ratio: 1; }
+.ann-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.ann-thumb button { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%; }
+.ann-thumb.loading { display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); font-size: .75rem; color: var(--text-2); }
