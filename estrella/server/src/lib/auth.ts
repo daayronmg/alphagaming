@@ -87,7 +87,8 @@ export async function userFromToken(token: string | undefined): Promise<{ user: 
   if (!s) { sessionCache.delete(sid); return undefined; }
   const real = await loadUserById(s.user_id);
   if (!real) return undefined;
-  const canSwitchMode = real.permissions.includes('mode.switch');
+  // la dirección y los responsables siempre pueden verla como un músico más
+  const canSwitchMode = real.role === 'director' || real.role === 'leader' || real.permissions.includes('mode.switch');
   // modo músico: mismo usuario, pero con los permisos de un componente (sin dirección ni responsabilidades)
   const user: AuthUser = canSwitchMode && s.acting_member
     ? { ...real, role: 'member', permissions: real.permissions.filter((p) => p === 'library.private' || p === 'mode.switch'), leaderOf: [], canSwitchMode, actingMember: true }

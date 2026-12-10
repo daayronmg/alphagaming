@@ -471,10 +471,10 @@ async function cookieOf(email: string) {
   return r.headers.get('set-cookie')!.split(';')[0];
 }
 
-test('modo músico: solo quien tiene el permiso cambia de modo y, en modo músico, no tiene poderes de dirección', async () => {
+test('modo músico: la dirección cambia de modo (un componente no) y, en modo músico, no tiene poderes de dirección', async () => {
+  const a = await login('componente.a@estrella.demo');
+  assert.equal((await a('/auth/mode', 'POST', { member: true })).status, 403);
   const emilio = await login('emilio@estrella.demo');
-  assert.equal((await emilio('/auth/mode', 'POST', { member: true })).status, 403);
-  await pool.query(`update users set permissions = array_append(permissions, 'mode.switch') where email = 'emilio@estrella.demo'`);
   const e2 = await login('emilio@estrella.demo');
   assert.equal((await e2('/members/invitations/open', 'POST', { hours: 1 })).status, 200);
   assert.equal((await e2('/auth/mode', 'POST', { member: true })).status, 200);
@@ -485,7 +485,6 @@ test('modo músico: solo quien tiene el permiso cambia de modo y, en modo músic
   assert.equal((await emilio('/auth/me')).data.user.role, 'director');
   assert.equal((await e2('/auth/mode', 'POST', { member: false })).status, 200);
   assert.equal((await e2('/auth/me')).data.user.role, 'director');
-  await pool.query(`update users set permissions = array_remove(permissions, 'mode.switch') where email = 'emilio@estrella.demo'`);
 });
 
 test('logros: se ganan con la asistencia oficial y la dirección los ve; un componente no ve los de otro', async () => {
