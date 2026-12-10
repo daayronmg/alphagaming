@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Megaphone, Plus, Siren, FileText, Upload, Trash2, Eye, Check, ImagePlus, X } from '../components/icons';
 import { get, post, del, upload, fileUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -19,6 +19,12 @@ export default function Announcements() {
   useRealtime((m) => { if (m.t === 'announcement') list.reload(); }, []);
   const canPost = can('announce.all') || canSection('announce');
   const markRead = async (id: string) => { await post(`/comms/announcements/${id}/read`); list.reload(); };
+  // entrar en Avisos cuenta como leído (así no le llega el recordatorio)
+  useEffect(() => {
+    const unread = (list.data ?? []).filter((a) => !a.read);
+    if (!unread.length) return;
+    Promise.all(unread.map((a) => post(`/comms/announcements/${a.id}/read`).catch(() => {}))).then(() => { window.dispatchEvent(new Event('estrella:avisos-leidos')); list.reload(); });
+  }, [list.data]);
   const secName = (ids: number[]) => ids.map((i) => struct.data?.find((s) => s.id === i)?.name).filter(Boolean).join(', ');
 
   return (

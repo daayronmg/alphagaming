@@ -210,6 +210,29 @@ export async function sendAnnouncementMail(a: { title: string; body: string; urg
     { kicker: a.urgent ? `Aviso urgente de ${author}` : `Aviso de ${author}`, title: a.title, body: a.body, button: { href: `${config.publicUrl}/avisos`, label: 'Ver en la app' }, danger: a.urgent });
 }
 
+/**
+ * Recordatorio: a las 3 horas de publicar un aviso, a quien aún no lo ha abierto se le vuelve a mandar
+ * (correo y aviso al móvil). Una sola vez por aviso.
+ */
+export async function remindUnreadAnnouncements() {
+  const due = await q<any>(`update announcements set reminded_at = now()
+    where reminded_at is null and created_at < now() - interval '3 hours' and created_at > now() - interval '3 days'
+      and (expires_at is null or expires_at > now())
+    returning id, title, body, urgent, section_ids`);
+  for (const a of due) {
+    const rows = await q<any>(`select distinct u.id from users u left join user_assignments ua on ua.user_id = u.id left join instruments i on i.id = ua.instrument_id
+      where u.status = 'active' and (cardinality($1::int[]) = 0 or i.section_id = any($1))
+        and not exists (select 1 from announcement_reads r where r.announcement_id = $2 and r.user_id = u.id)`, [a.section_ids, a.id]);
+    const ids = rows.map((r) => r.id);
+    if (!ids.length) continue;
+    await pushUsers(ids, { title: `Recordatorio: ${a.title}`, body: 'Aún no has leído este aviso. Toca para verlo.', url: '/avisos' }).catch((x) => console.error('[aviso]', x));
+    await mailUsers(ids, `Recordatorio: ${a.title}`,
+      { kicker: 'Todavía no has leído este aviso', title: a.title, body: a.body, button: { href: `${config.publicUrl}/avisos`, label: 'Ver en la app' }, danger: a.urgent })
+      .catch((x) => console.error('[aviso]', x));
+    console.log(`[aviso] recordatorio de «${a.title}» a ${ids.length} sin leer`);
+  }
+}
+
 /** Marchas nuevas para un instrumento y voz: se avisa a quienes lo tocan. */
 export async function sendNewMarchasMail(instrumentId: number, voiceId: number | null, titles: string[]) {
   if (!titles.length) return 0;
