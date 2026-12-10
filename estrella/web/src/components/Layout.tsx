@@ -13,6 +13,7 @@ import { initials } from '../lib/format';
 import { PasskeyOffer } from './PasskeyOffer';
 import { PushOffer } from './PushOffer';
 import { AutoCheckin } from './AutoCheckin';
+import { LocationGate } from './LocationGate';
 
 export function useTheme(): ['dark' | 'light', () => void] {
   const [t, setT] = useState<'dark' | 'light'>(() => (localStorage.getItem('estrella.theme') as any) || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
@@ -196,6 +197,7 @@ export default function Layout() {
       {loc.pathname === '/' && !live && <PasskeyOffer />}
       {(loc.pathname === '/' || loc.pathname === '/calendario') && !live && <PushOffer />}
       <AutoCheckin />
+      <LocationGate />
       {more && (
         <Modal title={appName} onClose={() => setMore(false)}>
           <div className="stack sm">
