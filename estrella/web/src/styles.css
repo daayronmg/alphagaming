@@ -801,3 +801,4 @@ html.solo-route .main { margin: 0 !important; }
   .qr-poster-code { width: 150mm; }
   .qr-poster p { font-size: 15pt; }
 }
+.scan-cta { width: 100%; justify-content: center; min-height: 58px; font-size: 1.1rem; border-radius: 16px; }
