@@ -11,6 +11,7 @@ import { useRealtime, useChannel } from '../lib/realtime';
 import { EVENT_TYPES, ATT_LABEL, fmtDateLong, fmtTime, fmtDateTime, fmtDate } from '../lib/format';
 import { EventForm } from './Calendar';
 import { Arrivals } from '../components/Arrivals';
+import { VoiceBreakdown } from '../components/VoiceBreakdown';
 
 export default function EventDetail() {
   const { id } = useParams();
@@ -115,6 +116,7 @@ export default function EventDetail() {
                   {manage && <a className="btn sm" href={`/api/events/${id}/export.csv`}><Download size={15} /> CSV</a>}
                 </div>
               </div>
+              <details className="voice-details"><summary className="small" style={{ cursor: 'pointer', fontWeight: 650 }}>Quién va, por instrumento y voz</summary><div style={{ marginTop: 8 }}><VoiceBreakdown roster={e.roster} /></div></details>
               <Arrivals roster={e.roster} />
               <div className="att-list">{e.roster.map((r: any) => (
                 <div key={r.id} className="att-row">
