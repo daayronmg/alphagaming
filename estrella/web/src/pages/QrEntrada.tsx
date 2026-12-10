@@ -20,7 +20,7 @@ export default function QrEntrada() {
   return (
     <div className="page stack lg">
       <div className="page-head no-print"><div><div className="eyebrow">Asistencia</div><h1>QR de la entrada</h1></div></div>
-      <p className="muted no-print" style={{ margin: 0 }}>Imprímelo y pégalo en la entrada del local. Al llegar, cada uno lo escanea con la cámara del móvil y queda fichado en el ensayo de ese día (desde 1 hora antes de la citación hasta que acaba; si llega más de 5 min tarde, con retraso).</p>
+      <p className="muted no-print" style={{ margin: 0 }}>Imprímelo y pégalo en la entrada del local. Al llegar, cada uno abre la app, pulsa «Fichar: escanear el QR» en Inicio y queda fichado en el ensayo de ese día (desde 1 hora antes de la citación hasta que acaba; si llega más de 5 min tarde, con retraso).</p>
       <div className="row no-print" style={{ gap: 10, flexWrap: 'wrap' }}>
         <button className="btn primary lg" onClick={() => window.print()}><Printer size={20} /> Imprimir</button>
         <a className="btn lg" href={img} download="qr-entrada-banda.png">Descargar imagen</a>
@@ -30,7 +30,7 @@ export default function QrEntrada() {
         <h2>{branding.bandName}</h2>
         <div className="qr-poster-big">📲 ESCANEA AL LLEGAR</div>
         <img className="qr-poster-code" src={img} alt="QR para fichar" />
-        <p>Abre la cámara del móvil, apunta al código y toca el enlace.<br />Así quedas apuntado en el ensayo.</p>
+        <p>Abre la <b>app de la banda</b> → <b>«Fichar: escanear el QR»</b> y apunta aquí.<br />Así quedas apuntado en el ensayo.</p>
       </div>
       <button className="btn ghost no-print" style={{ alignSelf: 'flex-start' }} onClick={() => setRenew(true)}><RefreshCw size={16} /> Cambiar el código</button>
       {renew && <Confirm danger yes="Cambiar código" text="El QR que tengáis impreso dejará de valer y habrá que imprimir el nuevo. ¿Seguro?" onClose={() => setRenew(false)}

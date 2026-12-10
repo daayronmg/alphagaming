@@ -62,6 +62,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* 0. Fichar al llegar: se escanea el QR de la entrada desde aquí (sin tener que entrar en la cuenta) */}
+      <button className="btn lg primary scan-cta" onClick={() => setScan(true)} data-testid="home-scan"><ScanLine size={24} /> Fichar: escanear el QR</button>
+
       {/* 1. El director está dirigiendo: directo a la marcha */}
       {session && (
         <Link to={director ? '/dirigir' : '/en-directo'} className="card big-action live" data-testid="home-live">
@@ -93,9 +96,7 @@ export default function Home() {
             <button className={`btn lg yes ${next.my_rsvp === 'asistire' ? 'on' : ''}`} onClick={() => answer(next, 'asistire')} data-testid="rsvp-yes"><Check size={22} /> Voy</button>
             <button className={`btn lg no ${next.my_rsvp === 'no_asistire' ? 'on' : ''}`} onClick={() => setAbsent(next)} data-testid="rsvp-no"><X size={22} /> No voy</button>
           </div>
-          {isToday(next.starts_at) && !director && (['presente', 'retraso'].includes(next.my_attendance)
-              ? <div className="rsvp-state asistire">✅ Fichado: {next.my_attendance === 'retraso' ? 'has llegado tarde' : 'estás presente'}</div>
-              : <button className="btn lg primary" onClick={() => setScan(true)}><ScanLine size={20} /> He llegado: escanear QR</button>)}
+          {isToday(next.starts_at) && ['presente', 'retraso'].includes(next.my_attendance) && <div className="rsvp-state asistire">✅ Fichado: {next.my_attendance === 'retraso' ? 'has llegado tarde' : 'estás presente'}</div>}
           {director && <RsvpSummary eventId={next.id} />}
         </div>
       ) : (

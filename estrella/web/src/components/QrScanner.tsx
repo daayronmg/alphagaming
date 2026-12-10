@@ -51,7 +51,7 @@ export function QrScanner({ onClose }: { onClose: () => void }) {
     <Modal title="Escanea el QR de asistencia" onClose={onClose}>
       <div className="stack" style={{ alignItems: 'center' }}>
         <div className="qr-cam"><video ref={video} muted playsInline /><i /></div>
-        {err ? <Notice kind="warn">{err}</Notice> : <p className="small muted" style={{ textAlign: 'center' }}>Apunta al QR que enseña la dirección. Se ficha solo.</p>}
+        {err ? <Notice kind="warn">{err}</Notice> : <p className="small muted" style={{ textAlign: 'center' }}>Apunta al QR de la entrada. Se ficha solo.</p>}
       </div>
     </Modal>
   );
