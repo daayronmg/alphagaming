@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   Home, CalendarDays, Library, Radio, Megaphone, MessageCircleQuestion, GraduationCap, Bot, Users, BarChart3,
-  Settings, Shield, Package, LogOut, Moon, Sun, Wifi, WifiOff, RefreshCw, Siren, CloudUpload, Baton, Music, Bell, UserRound, Trophy, Inbox,
+  Settings, Shield, Package, LogOut, Moon, Sun, Wifi, WifiOff, RefreshCw, Siren, CloudUpload, Baton, Music, Bell, UserRound, Trophy, Inbox, QrCode,
 } from './icons';
 import { useAuth } from '../lib/auth';
 import { rt, useConn, useRealtime } from '../lib/realtime';
@@ -12,8 +12,6 @@ import { onOutbox, pending } from '../lib/offline';
 import { initials } from '../lib/format';
 import { PasskeyOffer } from './PasskeyOffer';
 import { PushOffer } from './PushOffer';
-import { AutoCheckin } from './AutoCheckin';
-import { LocationGate } from './LocationGate';
 
 export function useTheme(): ['dark' | 'light', () => void] {
   const [t, setT] = useState<'dark' | 'light'>(() => (localStorage.getItem('estrella.theme') as any) || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
@@ -122,6 +120,7 @@ export default function Layout() {
     { to: '/asistente', label: 'Asistente', icon: <Bot size={19} />, group: 'Más' },
     { to: '/direccion', label: 'Panel de dirección', icon: <Baton size={19} />, show: director, group: 'Dirección' },
     { to: '/solicitudes', label: 'Solicitudes', icon: <Inbox size={19} />, show: seeRequests, count: solCount, group: 'Dirección' },
+    { to: '/qr-entrada', label: 'QR de la entrada', icon: <QrCode size={19} />, show: can('events.manage'), group: 'Dirección' },
     { to: '/componentes', label: 'Componentes', icon: <Users size={19} />, show: isStaff || can('members.manage'), group: 'Dirección' },
     { to: '/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={19} />, show: can('stats.view') || canSection('attendance'), group: 'Dirección' },
     { to: '/inventario', label: 'Material y uniformidad', icon: <Package size={19} />, group: 'Dirección', show: isStaff },
@@ -196,8 +195,6 @@ export default function Layout() {
       </nav>
       {loc.pathname === '/' && !live && <PasskeyOffer />}
       {(loc.pathname === '/' || loc.pathname === '/calendario') && !live && <PushOffer />}
-      <AutoCheckin />
-      <LocationGate />
       {more && (
         <Modal title={appName} onClose={() => setMore(false)}>
           <div className="stack sm">

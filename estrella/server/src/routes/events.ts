@@ -100,6 +100,44 @@ eventsRouter.post('/:id/fichaje', h(async (req, res) => {
   res.json({ ok: true, status, minutes_late: status === 'retraso' ? late : null, title: e.title });
 }));
 
+// ===== QR fijo de la entrada =====
+// Un código que no cambia, para imprimirlo y pegarlo en el local: quien lo escanea ficha en el ensayo o evento que haya ahora.
+async function entranceCode(): Promise<string> {
+  const r = await one<any>(`select value from settings where key = 'qr_entrada'`);
+  if (r?.value?.code) return r.value.code;
+  const code = randomToken(12);
+  await q(`insert into settings(key, value) values ('qr_entrada', $1) on conflict (key) do nothing`, [JSON.stringify({ code })]);
+  return (await one<any>(`select value from settings where key = 'qr_entrada'`))!.value.code;
+}
+eventsRouter.get('/qr-entrada', manage, h(async (_req, res) => { res.json({ code: await entranceCode() }); }));
+eventsRouter.post('/qr-entrada/nuevo', manage, h(async (req, res) => {
+  const code = randomToken(12);
+  await q(`insert into settings(key, value) values ('qr_entrada', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify({ code })]);
+  await audit(req.user!.id, 'qr_entrada.renew', 'settings', 'qr_entrada', {});
+  res.json({ code });
+}));
+eventsRouter.post('/fichar', h(async (req, res) => {
+  const { code } = parse(z.object({ code: z.string().min(6).max(64) }), req.body);
+  const real = await entranceCode();
+  if (code.length !== real.length || !crypto.timingSafeEqual(Buffer.from(code), Buffer.from(real))) throw new HttpError(400, 'Este QR ya no vale. Pide a la dirección el nuevo.');
+  const rows = await q<any>(`select * from events where status = 'programado' and starts_at between now() - interval '8 hours' and now() + interval '3 hours' order by starts_at`);
+  const now = Date.now();
+  const open = rows.filter((e) => convoked(req.user!, e) && (() => { const w = checkinWindow(e); return now >= w.start && now <= w.end; })());
+  if (!open.length) throw new HttpError(400, 'Ahora mismo no hay ningún ensayo para fichar. Se puede fichar desde 1 hora antes de la citación hasta que acaba.');
+  const out = [];
+  for (const e of open) {
+    const existing = await one<any>('select status from attendance where event_id = $1 and user_id = $2', [e.id, req.user!.id]);
+    if (existing && ['presente', 'retraso'].includes(existing.status)) { out.push({ id: e.id, title: e.title, status: existing.status, duplicate: true }); continue; }
+    const late = Math.floor((now - new Date(e.call_at ?? e.starts_at).getTime()) / 60_000);
+    const status = late > 5 ? 'retraso' : 'presente';
+    await recordAttendance(e.id, req.user!.id, status, status === 'retraso' ? late : null, null, req.user!.id, 'qr');
+    hub.toStaff({ t: 'attendance:changed', eventId: e.id });
+    hub.toUser(req.user!.id, { t: 'attendance', eventId: e.id, status });
+    out.push({ id: e.id, title: e.title, status, minutes_late: status === 'retraso' ? late : null });
+  }
+  res.json({ ok: true, events: out });
+}));
+
 eventsRouter.get('/:id', h(async (req, res) => {
   const e = await one<any>(`select e.*, u.name as responsible_name from events e left join users u on u.id = e.responsible_id where e.id = $1`, [req.params.id]);
   if (!e) throw new HttpError(404, 'Evento no encontrado.');

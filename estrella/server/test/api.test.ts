@@ -527,3 +527,29 @@ test('web pública: cualquiera envía una solicitud sin cuenta; solo la direcci�
   assert.equal(upd.data.status, 'en_curso');
   assert.equal((await emilio('/solicitudes/pendientes')).data.count, 0);
 });
+
+test('QR fijo de la entrada: ficha en el ensayo de ahora; un componente no ve el código; un código viejo no vale', async () => {
+  const emilio = await login('emilio@estrella.demo');
+  const a = await login('componente.a@estrella.demo');
+  assert.equal((await a('/events/qr-entrada')).status, 403);
+  const { code } = (await emilio('/events/qr-entrada')).data;
+  assert.ok(code.length >= 10);
+  assert.equal((await emilio('/events/qr-entrada')).data.code, code); // no cambia solo
+  // sin ensayo en curso
+  const none = await a('/events/fichar', 'POST', { code });
+  assert.equal(none.status, 400);
+  const ev = await emilio('/events', 'POST', { type: 'ensayo', title: 'Ensayo QR entrada', starts_at: new Date(Date.now() - 10 * 60_000).toISOString(), call_at: new Date(Date.now() - 10 * 60_000).toISOString(), section_ids: [], notify: false });
+  assert.equal(ev.status, 200);
+  assert.equal((await a('/events/fichar', 'POST', { code: code + 'x' })).status, 400);
+  const r = await a('/events/fichar', 'POST', { code });
+  assert.equal(r.status, 200);
+  const mine = r.data.events.find((e: any) => e.id === ev.data.id);
+  assert.equal(mine.status, 'retraso');
+  assert.equal((await a('/events/fichar', 'POST', { code })).data.events.find((e: any) => e.id === ev.data.id).duplicate, true);
+  const row = (await pool.query(`select a.status, a.method from attendance a join users u on u.id = a.user_id where a.event_id = $1 and u.email = 'componente.a@estrella.demo'`, [ev.data.id])).rows[0];
+  assert.deepEqual([row.status, row.method], ['retraso', 'qr']);
+  const nuevo = (await emilio('/events/qr-entrada/nuevo', 'POST', {})).data.code;
+  assert.notEqual(nuevo, code);
+  assert.equal((await a('/events/fichar', 'POST', { code })).status, 400);
+  await pool.query(`update events set status = 'cancelado' where id = $1`, [ev.data.id]);
+});
