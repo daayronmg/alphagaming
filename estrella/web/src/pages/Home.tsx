@@ -9,6 +9,7 @@ import { fmtTime, EVENT_TYPES, assignmentLabel, fmtRelative } from '../lib/forma
 import { useRealtime } from '../lib/realtime';
 import { OfflineDownload } from '../components/OfflineDownload';
 import { AchievementsCard } from '../components/Achievements';
+import { geoCheckin } from '../lib/geoCheckin';
 
 const REASONS = ['Trabajo', 'Estoy enfermo/a', 'Estudios', 'Viaje', 'Asunto familiar'];
 
@@ -16,6 +17,19 @@ const REASONS = ['Trabajo', 'Estoy enfermo/a', 'Estudios', 'Viaje', 'Asunto fami
 export default function Home() {
   const { me, can, branding } = useAuth();
   const toast = useToast();
+  const [checking, setChecking] = useState(false);
+  const checkin = async () => {
+    setChecking(true);
+    try {
+      const [r] = await geoCheckin();
+      if (r.kind === 'ok') { toast({ kind: 'ok', text: r.status === 'retraso' ? `Fichado con ${r.minutes_late} min de retraso.` : '¡Fichado! Estás presente.' }); events.reload(); }
+      else if (r.kind === 'lejos') toast({ kind: 'error', text: `Aún no estás en el local de ensayo (a unos ${r.distance} m).` });
+      else if (r.kind === 'imprecisa') toast({ kind: 'error', text: 'El móvil no sabe bien dónde estás. Activa la ubicación precisa y prueba otra vez.' });
+      else if (r.kind === 'sin-permiso') toast({ kind: 'error', text: 'Tienes la ubicación bloqueada para la app. Actívala en los ajustes del móvil.' });
+      else if (r.kind === 'nada') toast({ kind: 'info', text: 'El fichaje se abre una hora antes de la citación.' });
+      else toast({ kind: 'error', text: r.text });
+    } finally { setChecking(false); }
+  };
   // (siempre la misma dirección: así la copia guardada sirve sin conexión; los pasados se filtran aquí)
   const events = useLoad(() => get<any[]>('/events').then((l) => l.filter((e) => new Date(e.ends_at ?? e.starts_at).getTime() > Date.now() - 3 * 3600_000)), []);
   const live = useLoad(() => get<any[]>('/live/active'), []);
@@ -25,7 +39,7 @@ export default function Home() {
   const [other, setOther] = useState('');
   const [planning, setPlanning] = useState(false);
   useRealtime((m) => {
-    if (m.t === 'events:changed') events.reload();
+    if (m.t === 'events:changed' || m.t === 'attendance') events.reload();
     if (m.t.startsWith('live:')) live.reload();
     if (m.t === 'parts:changed' || m.t === 'score:published') marchas.reload();
   }, []);
@@ -90,6 +104,9 @@ export default function Home() {
             <button className={`btn lg yes ${next.my_rsvp === 'asistire' ? 'on' : ''}`} onClick={() => answer(next, 'asistire')} data-testid="rsvp-yes"><Check size={22} /> Voy</button>
             <button className={`btn lg no ${next.my_rsvp === 'no_asistire' ? 'on' : ''}`} onClick={() => setAbsent(next)} data-testid="rsvp-no"><X size={22} /> No voy</button>
           </div>
+          {next.type === 'ensayo' && isToday(next.starts_at) && (['presente', 'retraso'].includes(next.my_attendance)
+            ? <div className="rsvp-state asistire">📍 Fichado: {next.my_attendance === 'retraso' ? 'has llegado tarde' : 'estás presente'}</div>
+            : <button className="btn lg" disabled={checking} onClick={checkin}><MapPin size={20} /> {checking ? 'Comprobando dónde estás…' : 'Ya he llegado'}</button>)}
           {director && <RsvpSummary eventId={next.id} />}
         </div>
       ) : (
