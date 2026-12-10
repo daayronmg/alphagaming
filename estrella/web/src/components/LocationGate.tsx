@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
-import { MapPin } from 'lucide-react';
+import { MapPin, X } from 'lucide-react';
 
 const KEY = 'geo-ok';
 const remember = () => { try { localStorage.setItem(KEY, '1'); } catch { /* sin almacenamiento */ } };
 const remembered = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+const SKIP = 'geo-skip';
+const skipped = () => { try { return Date.now() - Number(localStorage.getItem(SKIP) || 0) < 24 * 3600_000; } catch { return false; } };
+const skip = () => { try { localStorage.setItem(SKIP, String(Date.now())); } catch { /* nada */ } };
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 
-/** La ubicación es obligatoria (para fichar al llegar al ensayo): hasta que no se activa, la app no deja seguir. */
+/** Pide activar la ubicación (para fichar al llegar al ensayo). Se puede cerrar: vuelve a salir al día siguiente. */
 export function LocationGate() {
   const [state, setState] = useState<'ok' | 'ask' | 'denied'>('ok');
   const [busy, setBusy] = useState(false);
+  const [closed, setClosed] = useState(skipped);
 
   const ask = () => new Promise<void>((done) => {
     setBusy(true);
@@ -35,13 +39,14 @@ export function LocationGate() {
     return () => { if (status) status.onchange = null; };
   }, []); // eslint-disable-line
 
-  if (state === 'ok') return null;
+  if (state === 'ok' || closed) return null;
   return (
     <div className="geo-gate" role="dialog" aria-modal="true">
       <div className="geo-gate-card">
+        <button className="btn icon ghost geo-gate-x" aria-label="Cerrar" onClick={() => { skip(); setClosed(true); }}><X size={22} /></button>
         <div className="geo-gate-icon"><MapPin size={34} /></div>
         <h2>Activa la ubicación</h2>
-        <p>Es obligatoria para fichar al llegar al ensayo.</p>
+        <p>Sirve para que se te fiche solo al llegar al ensayo. Si no la activas, la dirección te apuntará a mano.</p>
         {state === 'denied' && (
           <div className="geo-gate-help">
             {isIOS ? (
