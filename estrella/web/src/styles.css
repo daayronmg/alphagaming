@@ -778,3 +778,14 @@ html.solo-route .main { margin: 0 !important; }
 .geo-gate-still { color: var(--danger) !important; font-weight: 600; font-size: 15px; }
 .geo-gate-help small { display: block; margin-top: 10px; color: var(--text-2); font-size: 13px; }
 .geo-gate-x { position: absolute; top: 8px; right: 8px; }
+
+/* Ranking de asistencia */
+.rank-list { display: grid; gap: 8px; }
+.rank-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.rank-row.top { border-color: color-mix(in srgb, #eab308 45%, transparent); }
+.rank-row.me { outline: 2px solid var(--accent); }
+.rank-pos { width: 30px; text-align: center; font-weight: 800; font-size: 1.05rem; flex: none; }
+.rank-row.top .rank-pos { font-size: 1.5rem; }
+.rank-num { text-align: right; flex: none; display: grid; }
+.rank-num strong { font-size: 1.2rem; }
+.rank-num small { color: var(--text-2); font-size: .75rem; }
