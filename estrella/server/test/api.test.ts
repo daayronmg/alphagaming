@@ -580,3 +580,20 @@ test('avisos con fotos: la dirección sube la foto y la adjunta; la banda la ve;
   assert.ok([400, 403].includes(bad.status));
   await emilio(`/comms/announcements/${ann.data.id}`, 'DELETE');
 });
+
+test('aviso sin leer: a las 3 horas se recuerda una sola vez a quien no lo ha abierto', async () => {
+  const emilio = await login('emilio@estrella.demo');
+  const a = await login('componente.a@estrella.demo');
+  const ann = (await emilio('/comms/announcements', 'POST', { title: 'Aviso para recordar', body: 'Leedlo' })).data;
+  await a(`/comms/announcements/${ann.id}/read`, 'POST');
+  const { remindUnreadAnnouncements } = await import('../src/lib/rsvpMail.ts');
+  await remindUnreadAnnouncements();
+  assert.equal((await pool.query('select reminded_at from announcements where id = $1', [ann.id])).rows[0].reminded_at, null); // aún no han pasado 3 h
+  await pool.query(`update announcements set created_at = now() - interval '4 hours' where id = $1`, [ann.id]);
+  await remindUnreadAnnouncements();
+  const first = (await pool.query('select reminded_at from announcements where id = $1', [ann.id])).rows[0].reminded_at;
+  assert.ok(first);
+  await remindUnreadAnnouncements();
+  assert.equal(String((await pool.query('select reminded_at from announcements where id = $1', [ann.id])).rows[0].reminded_at), String(first)); // solo una vez
+  await emilio(`/comms/announcements/${ann.id}`, 'DELETE');
+});

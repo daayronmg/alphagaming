@@ -32,6 +32,11 @@ const housekeeping = async () => {
 };
 housekeeping();
 setInterval(housekeeping, 60 * 60_000);
+// avisos sin leer a las 3 horas: se recuerdan una vez
+const { remindUnreadAnnouncements } = await import('./lib/rsvpMail.ts');
+const reminders = () => remindUnreadAnnouncements().catch((e) => console.error('[recordatorios]', e));
+setTimeout(reminders, 60_000);
+setInterval(reminders, 10 * 60_000);
 
 server.listen(config.port, () => console.log(`${config.appName} escuchando en http://localhost:${config.port}`));
 const stop = () => { server.close(); pool.end().finally(() => process.exit(0)); };

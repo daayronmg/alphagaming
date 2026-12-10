@@ -54,6 +54,7 @@ export default function Layout() {
   const [live, setLive] = useState<any | null>(null);
   const [doubtCount, setDoubtCount] = useState(0);
   const [unread, setUnread] = useState(0);
+  useEffect(() => { const f = () => { setUnread(0); setUrgent([]); }; window.addEventListener('estrella:avisos-leidos', f); return () => window.removeEventListener('estrella:avisos-leidos', f); }, []);
   const [solCount, setSolCount] = useState(0);
   const [more, setMore] = useState(false);
   const followed = useRef<string | null>(null);
