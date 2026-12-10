@@ -20,7 +20,7 @@ export default function EventDetail() {
   const lib = useLoad(() => get<any[]>('/library/marchas'), []);
   const [tab, setTab] = useState<'asistencia' | 'plan' | 'resumen'>('asistencia');
   const [editing, setEditing] = useState(false);
-  const [qr, setQr] = useState(false);
+  const [qr, setQr] = useState(() => new URLSearchParams(location.search).get('qr') === '1');
   const [log, setLog] = useState(false);
   useChannel(id ? `event:${id}` : null);
   useRealtime((m) => { if ((m.t === 'events:changed' || m.t === 'attendance:changed' || m.t === 'rsvp' || m.t === 'plan:changed') && (!m.eventId || m.eventId === id)) ev.reload(); }, [id]);
@@ -79,7 +79,7 @@ export default function EventDetail() {
           <div className="row"><button className={`btn lg ${e.my.rsvp?.response === 'asistire' ? 'on' : ''}`} onClick={() => rsvp('asistire')}><Check size={18} /> Asistiré</button><button className={`btn lg ${e.my.rsvp?.response === 'no_asistire' ? 'on' : ''}`} onClick={() => rsvp('no_asistire')}><X size={18} /> No asistiré</button></div>
         </div>
       )}
-      {e.my.attendance && <Notice kind={e.my.attendance.status === 'presente' ? 'ok' : 'info'} title={`Registro oficial: ${ATT_LABEL[e.my.attendance.status]}`}>{e.my.attendance.minutes_late ? `${e.my.attendance.minutes_late} min de retraso · ` : ''}{e.my.attendance.method === 'gps' ? 'Fichado automáticamente al llegar al local.' : `Registrado por la dirección (${e.my.attendance.method === 'qr' ? 'código QR' : 'manual'}).`} Si no es correcto, habla con tu responsable.</Notice>}
+      {e.my.attendance && <Notice kind={e.my.attendance.status === 'presente' ? 'ok' : 'info'} title={`Registro oficial: ${ATT_LABEL[e.my.attendance.status]}`}>{e.my.attendance.minutes_late ? `${e.my.attendance.minutes_late} min de retraso · ` : ''}{e.my.attendance.method === 'gps' ? 'Fichado automáticamente al llegar al local.' : e.my.attendance.method === 'qr' ? 'Fichado con el código QR.' : 'Registrado por la dirección.'} Si no es correcto, habla con tu responsable.</Notice>}
 
       <div className="grid cols-2" style={{ alignItems: 'start' }}>
         <div className="card">

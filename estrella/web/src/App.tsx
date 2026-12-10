@@ -37,6 +37,8 @@ const Inventory = lazy(() => import('./pages/Inventory'));
 const Admin = lazy(() => import('./pages/Admin'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const Checkin = lazy(() => import('./pages/Checkin'));
+const Fichar = lazy(() => import('./pages/Fichar'));
+const QrEntrada = lazy(() => import('./pages/QrEntrada'));
 const AchievementsPage = lazy(() => import('./pages/Achievements'));
 const Requests = lazy(() => import('./pages/Requests'));
 
@@ -90,6 +92,8 @@ export default function App() {
             <Route path="calendario" element={<Calendar />} />
             <Route path="eventos/:id" element={<EventDetail />} />
             <Route path="checkin/:id" element={<Checkin />} />
+            <Route path="fichar" element={<Fichar />} />
+            <Route path="qr-entrada" element={<QrEntrada />} />
             <Route path="biblioteca" element={<LibraryPage />} />
             <Route path="biblioteca/importar" element={<ImportBook />} />
             <Route path="biblioteca/nueva" element={<NewMarcha />} />

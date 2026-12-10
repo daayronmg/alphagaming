@@ -91,7 +91,6 @@ export default function Calendar() {
           <button className="ag-toggle" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Ver solo la semana' : 'Ver el mes entero'}>{open ? <ChevronUp size={22} /> : <ChevronDown size={22} />}</button>
         </div>
       </div>
-      {can('events.manage') && <RehearsalPlace />}
       <div className="ag-chips">
         {FILTERS.map((f) => <button key={f.v} className={filter === f.v ? 'on' : ''} onClick={() => setFilter(f.v)}>{f.l}</button>)}
         {day && <button className="on" onClick={() => setDay(null)}>{day.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} ✕</button>}
@@ -184,48 +183,5 @@ export function EventForm({ initial, preset, onClose, onSaved }: { initial?: any
         {initial && <p className="xs muted">Si cambias hora o lugar de un evento de los próximos 3 días, se enviará un aviso urgente de cambio de última hora.</p>}
       </div>
     </Modal>
-  );
-}
-
-/** Dirección: guarda dónde está el local de ensayo para que los móviles fichen solos al llegar. */
-function RehearsalPlace() {
-  const toast = useToast();
-  const place = useLoad(() => get<any>('/events/lugar-ensayo'), []);
-  const [open, setOpen] = useState(false);
-  const [radius, setRadius] = useState(150);
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const p = place.data;
-  const save = () => {
-    if (!('geolocation' in navigator)) return toast({ kind: 'error', text: 'Este móvil no permite saber la ubicación.' });
-    setBusy(true);
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      try {
-        if (pos.coords.accuracy > 150) toast({ kind: 'info', text: `Ubicación poco precisa (±${Math.round(pos.coords.accuracy)} m). Si puedes, sal a la calle o activa la ubicación precisa.` });
-        await put('/events/lugar-ensayo', { lat: pos.coords.latitude, lng: pos.coords.longitude, radius, name: name.trim() || null });
-        toast({ kind: 'ok', text: 'Local de ensayo guardado. A partir de ahora los ensayos se fichan solos.' });
-        setOpen(false); place.reload();
-      } catch (e) { toast({ kind: 'error', text: (e as Error).message }); } finally { setBusy(false); }
-    }, (e) => { setBusy(false); toast({ kind: 'error', text: e.code === 1 ? 'Permite la ubicación para esta app y prueba otra vez.' : 'No se pudo saber dónde estás.' }); },
-    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
-  };
-  return (
-    <>
-      <button className="ag-place" onClick={() => { setRadius(p?.radius ?? 150); setName(p?.name ?? ''); setOpen(true); }}>
-        <MapPin size={16} /> {p ? <>Fichaje automático: <b>{p.name || 'local de ensayo'}</b> ({p.radius} m)</> : <b>Configura el local de ensayo para que fichen solos</b>}
-      </button>
-      {open && (
-        <Modal title="Local de ensayo" onClose={() => setOpen(false)}
-          footer={<><button className="btn" onClick={() => setOpen(false)}>Cancelar</button><button className="btn primary" disabled={busy} onClick={save}><MapPin size={16} /> {busy ? 'Buscando…' : 'Estoy aquí: guardar'}</button></>}>
-          <div className="stack">
-            <p style={{ margin: 0 }}>Hazlo <b>estando en el local de ensayo</b>. Durante cada ensayo, a quien tenga la app abierta allí se le marca <b>presente</b> solo (o con retraso si llega más de 5 min tarde de la citación).</p>
-            <Field label="Nombre (opcional)"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Local de ensayo" /></Field>
-            <Field label="Distancia que cuenta como «estar allí»">
-              <select className="input" value={radius} onChange={(e) => setRadius(Number(e.target.value))}>{[75, 100, 150, 250, 400].map((r) => <option key={r} value={r}>{r} metros</option>)}</select>
-            </Field>
-          </div>
-        </Modal>
-      )}
-    </>
   );
 }
