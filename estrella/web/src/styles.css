@@ -776,3 +776,4 @@ html.solo-route .main { margin: 0 !important; }
 .geo-gate-help { text-align: left; background: var(--surface-2); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: 15px; }
 .geo-gate-help ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
 .geo-gate-still { color: var(--danger) !important; font-weight: 600; font-size: 15px; }
+.geo-gate-help small { display: block; margin-top: 10px; color: var(--text-2); font-size: 13px; }
