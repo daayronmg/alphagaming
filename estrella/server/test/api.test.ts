@@ -551,6 +551,28 @@ test('inscripciones: el equipo de redes ve solo las de quien quiere entrar; sin 
   }
 });
 
+test('asistencia: faltas, quién va y quién dice «voy» y no ficha', async () => {
+  const emilio = await login('emilio@estrella.demo');
+  const ev = await emilio('/events', 'POST', { type: 'ensayo', title: 'Ensayo pasado (stats)', starts_at: new Date(Date.now() - 5 * 3600_000).toISOString(), section_ids: [], notify: false });
+  assert.equal(ev.status, 200);
+  await pool.query(`update users set is_demo = false where email in ('componente.a@estrella.demo','componente.b@estrella.demo')`);
+  try {
+    const id = (e: string) => pool.query('select id from users where email = $1', [e]).then((r) => r.rows[0].id);
+    const [ua, ub] = [await id('componente.a@estrella.demo'), await id('componente.b@estrella.demo')];
+    await pool.query(`insert into event_rsvp(event_id, user_id, response) values ($1,$2,'asistire') on conflict (event_id, user_id) do update set response = 'asistire'`, [ev.data.id, ua]);
+    await pool.query(`insert into attendance(event_id, user_id, status, method) values ($1,$2,'presente','qr') on conflict (event_id, user_id) do update set status = 'presente'`, [ev.data.id, ub]);
+    const rows = (await emilio('/stats')).data.blocks.summary.rows;
+    const a = rows.find((r: any) => r.id === ua); const b = rows.find((r: any) => r.id === ub);
+    assert.ok(a.dijo_voy_no_fue >= 1 && a.faltas >= 1);
+    assert.ok(b.fue >= 1);
+    const member = await login('componente.e@estrella.demo');
+    assert.equal((await member('/stats')).status, 403);
+  } finally {
+    await pool.query(`update users set is_demo = true where email in ('componente.a@estrella.demo','componente.b@estrella.demo')`);
+    await pool.query(`update events set status = 'cancelado' where id = $1`, [ev.data.id]);
+  }
+});
+
 test('QR fijo de la entrada: ficha en el ensayo de ahora; un componente no ve el código; un código viejo no vale', async () => {
   const emilio = await login('emilio@estrella.demo');
   const a = await login('componente.a@estrella.demo');

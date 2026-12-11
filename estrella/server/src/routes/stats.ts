@@ -50,6 +50,27 @@ statsRouter.get('/', h(async (req, res) => {
     left join attendance a on a.user_id = u.id and a.event_id in (select id from events where starts_at between $1 and $2)
     where u.status = 'active' and ($3::int[] is null or i.section_id = any($3)) group by u.id, s.name, s.sort order by s.sort nulls last, u.name`, [from, to, secFilter]);
 
+  // Resumen por persona de los ensayos y actos ya pasados a los que estaba convocada:
+  // cuántas veces fue, cuántas faltó y cuántas dijo «voy» y luego no fichó (ni la marcaron como presente).
+  const summary = await q(`with ev as (
+      select id, starts_at, section_ids from events
+      where status <> 'cancelado' and starts_at >= $1 and starts_at <= least($2::timestamptz, now() - interval '2 hours')),
+    conv as (
+      select distinct u.id as user_id, ev.id as event_id from users u cross join ev
+      left join user_assignments ua on ua.user_id = u.id left join instruments i on i.id = ua.instrument_id
+      where u.status = 'active' and not u.is_demo and (u.joined_at is null or ev.starts_at::date >= u.joined_at)
+        and (cardinality(ev.section_ids) = 0 or i.section_id = any(ev.section_ids)) and ($3::int[] is null or i.section_id = any($3)))
+    select u.id, u.name, count(*)::int as convocados,
+      count(*) filter (where a.status in ('presente','retraso'))::int as fue,
+      count(*) filter (where a.status = 'retraso')::int as retrasos,
+      count(*) filter (where coalesce(a.status, 'pendiente') not in ('presente','retraso','justificada'))::int as faltas,
+      count(*) filter (where coalesce(a.status, 'pendiente') not in ('presente','retraso','justificada') and r.response = 'no_asistire')::int as avisadas,
+      count(*) filter (where r.response = 'asistire' and coalesce(a.status, 'pendiente') not in ('presente','retraso'))::int as dijo_voy_no_fue
+    from conv join users u on u.id = conv.user_id
+    left join attendance a on a.event_id = conv.event_id and a.user_id = conv.user_id
+    left join event_rsvp r on r.event_id = conv.event_id and r.user_id = conv.user_id
+    group by u.id, u.name`, [from, to, secFilter]);
+
   const pending = await q(`select e.id, e.title, e.starts_at, (select count(*) from event_rsvp r where r.event_id = e.id)::int as confirmed,
       (select count(*) from event_rsvp r where r.event_id = e.id and r.response = 'no_asistire')::int as declined,
       (select count(*) from users u where u.status = 'active' and (cardinality(e.section_ids) = 0 or exists (select 1 from user_assignments ua join instruments i on i.id = ua.instrument_id where ua.user_id = u.id and i.section_id = any(e.section_ids))))::int as convoked
@@ -81,6 +102,7 @@ statsRouter.get('/', h(async (req, res) => {
   res.json({
     period: { from, to },
     blocks: {
+      summary: { nature: 'objetivo', note: 'Ensayos y actos ya pasados (no cancelados) a los que cada uno estaba convocado. Cuenta como que fue si fichó o la dirección lo marcó presente.', rows: summary },
       attendanceByMonth: { nature: 'objetivo', note: 'Recuento de registros oficiales de asistencia.', rows: byMonth },
       attendanceBySection: { nature: 'objetivo', note: 'Según la asignación principal de cada componente.', rows: bySection },
       attendanceByPerson: { nature: 'objetivo', note: 'La asistencia no mide la calidad musical de nadie.', rows: byPerson },
