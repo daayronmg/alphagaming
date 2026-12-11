@@ -183,6 +183,19 @@ async function mailUsers(userIds: string[], subject: string, p: { kicker: string
   return sent;
 }
 
+const SOL_LABELS: Record<string, string> = { instrumento: 'Instrumento', edad: 'Edad', experiencia: 'Experiencia' };
+/** Alguien se inscribe desde la web pública para entrar en la banda: correo al equipo de redes y a la dirección. */
+export async function sendNewInscripcionMail(s: { name: string; phone: string | null; email: string | null; data: Record<string, string>; message: string | null }, userIds: string[]) {
+  const lines = [
+    ...Object.entries(s.data ?? {}).map(([k, v]) => `${SOL_LABELS[k] ?? k}: ${v}`),
+    s.phone ? `Teléfono: ${s.phone}` : '',
+    s.email ? `Correo: ${s.email}` : '',
+    s.message ? `\n«${s.message}»` : '',
+  ].filter(Boolean);
+  return mailUsers(userIds, `Nueva inscripción: ${s.name}`,
+    { kicker: 'Alguien quiere entrar en la banda', title: s.name, body: lines.join('\n') || 'Ha dejado sus datos en la web.', button: { href: `${config.publicUrl}/inscripciones`, label: 'Ver inscripciones' } });
+}
+
 /** Un ensayo o actuación cambia de día, hora o lugar, o se cancela. */
 export async function sendEventChange(eventId: string, cancelled: boolean) {
   const e = await one<any>(`select id, title, starts_at, call_at, location from events where id = $1`, [eventId]);

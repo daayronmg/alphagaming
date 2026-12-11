@@ -1,7 +1,7 @@
 import { logoUrl } from '../components/Layout';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, Radio, Music, ChevronRight, Baton, Check, X, Search, Play, MapPin, Clock, CalendarPlus, Upload, BarChart3, Lock, ScanLine } from '../components/icons';
+import { CalendarDays, Radio, Music, ChevronRight, Baton, Check, X, Search, Play, MapPin, Clock, CalendarPlus, Upload, BarChart3, Lock, ScanLine, UserPlus } from '../components/icons';
 import { useAuth } from '../lib/auth';
 import { get, put, post } from '../lib/api';
 import { useLoad, Notice, useToast, Modal, Field } from '../components/ui';
@@ -66,6 +66,9 @@ export default function Home() {
 
       {/* 0. Fichar al llegar: se escanea el QR de la entrada desde aquí (sin tener que entrar en la cuenta) */}
       <button className="btn lg primary scan-cta" onClick={() => setScan(true)} data-testid="home-scan"><ScanLine size={24} /> Fichar: escanear el QR</button>
+
+      {/* Equipo de redes: sus inscripciones, a la vista nada más entrar */}
+      {me.permissions?.includes('redes.inscripciones') && <InscripcionesCard />}
 
       {/* 1. El director está dirigiendo: directo a la marcha */}
       {session && (
@@ -230,5 +233,23 @@ function PlanRehearsal({ onClose, onDone }: { onClose: () => void; onDone: () =>
         <Field label="Nombre (opcional)"><input className="input" value={f.title} onChange={set('title')} /></Field>
       </div>
     </Modal>
+  );
+}
+
+/** Acceso directo del equipo de redes a las inscripciones, con las nuevas sin atender. */
+function InscripcionesCard() {
+  const c = useLoad(() => get<{ count: number }>('/solicitudes/pendientes'), []);
+  useRealtime((m) => { if (m.t === 'solicitud') c.reload(); }, []);
+  const n = c.data?.count ?? 0;
+  return (
+    <Link to="/inscripciones" className="card big-action" data-testid="home-inscripciones">
+      <UserPlus size={26} />
+      <div style={{ flex: 1 }}>
+        <strong>Inscripciones</strong>
+        <div className="muted small">{n ? `${n} ${n === 1 ? 'nueva' : 'nuevas'} sin atender` : 'Gente que quiere entrar en la banda'}</div>
+      </div>
+      {n > 0 && <span className="badge warn">{n}</span>}
+      <ChevronRight size={20} />
+    </Link>
   );
 }

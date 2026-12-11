@@ -125,6 +125,7 @@ export default function App() {
             <Route path="ajustes" element={<SettingsPage />} />
             <Route path="logros" element={<AchievementsPage />} />
             <Route path="solicitudes" element={<Requests />} />
+            <Route path="inscripciones" element={<Requests only="ingreso" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

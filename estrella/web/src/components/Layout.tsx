@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   Home, CalendarDays, Library, Radio, Megaphone, MessageCircleQuestion, GraduationCap, Bot, Users, BarChart3,
-  Settings, Shield, Package, LogOut, Moon, Sun, Wifi, WifiOff, RefreshCw, Siren, CloudUpload, Baton, Music, Bell, UserRound, Trophy, Inbox, QrCode,
+  Settings, Shield, Package, LogOut, Moon, Sun, Wifi, WifiOff, RefreshCw, Siren, CloudUpload, Baton, Music, Bell, UserRound, Trophy, Inbox, QrCode, UserPlus,
 } from './icons';
 import { useAuth } from '../lib/auth';
 import { rt, useConn, useRealtime } from '../lib/realtime';
@@ -61,6 +61,8 @@ export default function Layout() {
   const director = can('live.direct');
   const manageDoubts = can('scores.publish') || canSection('doubts');
   const seeRequests = me?.role === 'director' || can('members.manage');
+  // equipo de redes: solo las inscripciones, en su propia sección arriba del menú
+  const seeInscripciones = !seeRequests && !!me?.permissions?.includes('redes.inscripciones');
 
   const loadSide = async () => {
     try {
@@ -77,7 +79,7 @@ export default function Layout() {
         nav(loc.pathname === '/directo' ? `/directo/${l[0].id}` : '/en-directo');
       }
     } catch { /* */ }
-    if (seeRequests) get('/solicitudes/pendientes').then((c) => setSolCount(c.count)).catch(() => {});
+    if (seeRequests || seeInscripciones) get('/solicitudes/pendientes').then((c) => setSolCount(c.count)).catch(() => {});
     if (manageDoubts) get('/doubts/counts').then((c) => setDoubtCount(c.nueva + c.pendiente)).catch(() => {});
   };
   useEffect(() => {
@@ -107,16 +109,17 @@ export default function Layout() {
       case 'live:ended': setLive(null); break;
       case 'doubt:new': if (manageDoubts) { setDoubtCount((n) => n + 1); if (!prefs.mute_non_urgent) toast({ kind: 'info', title: `Duda de ${m.doubt.author_name}`, text: `${m.doubt.marcha_title}: ${m.doubt.text}` }); } break;
       case 'doubt:reply': if (m.reply.author_id !== me?.id) toast({ kind: 'ok', title: 'Respuesta a tu duda', text: m.reply.text || 'Nueva respuesta (audio o dibujo)' }); break;
-      case 'solicitud': if (seeRequests) { setSolCount((n) => n + 1); toast({ kind: 'info', title: m.solicitud.kind === 'actuacion' ? 'Nueva petición de actuación' : 'Alguien quiere entrar en la banda', text: m.solicitud.name }); } break;
+      case 'solicitud': if (seeRequests || (seeInscripciones && m.solicitud.kind === 'ingreso')) { setSolCount((n) => n + 1); toast({ kind: 'info', title: m.solicitud.kind === 'actuacion' ? 'Nueva petición de actuación' : 'Alguien quiere entrar en la banda', text: m.solicitud.name }); } break;
       case 'reconnected': loadSide(); break;
     }
-  }, [prefs, director, manageDoubts, seeRequests, me?.id]);
+  }, [prefs, director, manageDoubts, seeRequests, seeInscripciones, me?.id]);
 
   if (!me) return null;
   const appName = branding.appName ?? 'ESTRELLA';
 
   const links: { to: string; label: string; icon: ReactNode; show?: boolean; count?: number; group?: string }[] = [
     { to: '/', label: 'Inicio', icon: <Home size={19} /> },
+    { to: '/inscripciones', label: 'Inscripciones', icon: <UserPlus size={19} />, show: seeInscripciones, count: solCount },
     { to: '/calendario', label: 'Agenda', icon: <CalendarDays size={19} /> },
     { to: '/biblioteca', label: 'Marchas', icon: <Library size={19} /> },
     { to: director ? '/dirigir' : '/en-directo', label: director ? 'Dirigir ensayo' : 'Ensayo en directo', icon: <Radio size={19} />, count: live ? 1 : 0 },
