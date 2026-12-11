@@ -54,7 +54,8 @@ statsRouter.get('/', h(async (req, res) => {
   // cuántas veces fue, cuántas faltó y cuántas dijo «voy» y luego no fichó (ni la marcaron como presente).
   const summary = await q(`with ev as (
       select id, starts_at, section_ids from events
-      where status <> 'cancelado' and starts_at >= $1 and starts_at <= least($2::timestamptz, now() - interval '2 hours')),
+      where status <> 'cancelado' and starts_at >= $1 and starts_at <= least($2::timestamptz, now() - interval '2 hours')
+        and exists (select 1 from attendance x where x.event_id = events.id)),
     conv as (
       select distinct u.id as user_id, ev.id as event_id from users u cross join ev
       left join user_assignments ua on ua.user_id = u.id left join instruments i on i.id = ua.instrument_id
@@ -102,7 +103,7 @@ statsRouter.get('/', h(async (req, res) => {
   res.json({
     period: { from, to },
     blocks: {
-      summary: { nature: 'objetivo', note: 'Ensayos y actos ya pasados (no cancelados) a los que cada uno estaba convocado. Cuenta como que fue si fichó o la dirección lo marcó presente.', rows: summary },
+      summary: { nature: 'objetivo', note: 'Ensayos y actos ya pasados en los que se pasó lista (alguien fichó o la dirección marcó asistencia). Cuenta como que fue si fichó o la dirección lo marcó presente.', rows: summary },
       attendanceByMonth: { nature: 'objetivo', note: 'Recuento de registros oficiales de asistencia.', rows: byMonth },
       attendanceBySection: { nature: 'objetivo', note: 'Según la asignación principal de cada componente.', rows: bySection },
       attendanceByPerson: { nature: 'objetivo', note: 'La asistencia no mide la calidad musical de nadie.', rows: byPerson },
