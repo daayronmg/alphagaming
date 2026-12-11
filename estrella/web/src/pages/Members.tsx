@@ -4,7 +4,7 @@ import { Search, UserPlus, Upload, Download, Users, Mail, Phone } from '../compo
 import { get, post } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad, Modal, Field, useToast, Notice, Spinner } from '../components/ui';
-import { initials, assignmentLabel } from '../lib/format';
+import { initials, assignmentLabel, roleLabel } from '../lib/format';
 import { fileUrl } from '../lib/api';
 import { InviteLink } from '../components/InviteLink';
 
@@ -50,7 +50,7 @@ export default function Members() {
             <Link key={m.id} to={`/componentes/${m.id}`} className="card hover row nowrap" style={{ alignItems: 'flex-start' }}>
               <div className="avatar" style={{ width: 46, height: 46 }}>{m.photo_file_id ? <img src={fileUrl(m.photo_file_id)} alt="" /> : initials(m.name)}</div>
               <div className="grow stack sm" style={{ minWidth: 0 }}>
-                <div className="row" style={{ gap: 6 }}><strong className="ellipsis">{m.name}</strong>{m.role !== 'member' && <span className="badge accent">{m.role === 'director' ? 'Dirección' : 'Responsable'}</span>}{m.status !== 'active' && <span className="badge warn">{m.status === 'baja' ? 'Baja' : 'Pendiente'}</span>}{m.is_demo && <span className="badge">demo</span>}</div>
+                <div className="row" style={{ gap: 6 }}><strong className="ellipsis">{m.name}</strong>{(m.role !== 'member' || m.permissions?.includes('redes.inscripciones')) && <span className="badge accent">{roleLabel(m)}</span>}{m.status !== 'active' && <span className="badge warn">{m.status === 'baja' ? 'Baja' : 'Pendiente'}</span>}{m.is_demo && <span className="badge">demo</span>}</div>
                 <div className="xs muted">{m.assignments.length ? m.assignments.map(assignmentLabel).join(' / ') : 'Sin asignación'}</div>
                 {(m.email || m.phone) && <div className="xs faint row" style={{ gap: 8 }}>{m.email && <span><Mail size={11} /> {m.email}</span>}{m.phone && <span><Phone size={11} /> {m.phone}</span>}</div>}
                 {eventId && rsvpOf(m.id) && <span className={`badge ${rsvpOf(m.id) === 'asistire' ? 'ok' : rsvpOf(m.id) === 'no_asistire' ? 'danger' : 'warn'}`}>{rsvpOf(m.id)}</span>}
