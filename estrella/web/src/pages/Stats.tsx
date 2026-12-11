@@ -20,6 +20,29 @@ const Bar = ({ v, max, label }: { v: number; max: number; label: string }) => (
   <div className="stack" style={{ gap: 2 }}><div className="row between small"><span>{label}</span><span className="mono">{v}{max === 100 ? '%' : ''}</span></div><div className="bar"><i style={{ width: `${max ? (v / max) * 100 : 0}%` }} /></div></div>
 );
 
+/** Lo primero que ve la dirección: quién falta más, quién va más y quién dice «voy» y no ficha. */
+function Ranking({ title, rows, empty, value }: { title: string; rows: any[]; empty: string; value: (r: any) => React.ReactNode }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, 8);
+  return (
+    <div className="card stack sm">
+      <h3 style={{ margin: 0 }}>{title}</h3>
+      {rows.length === 0 ? <p className="small muted">{empty}</p> : (
+        <div className="stack" style={{ gap: 6 }}>
+          {shown.map((r, i) => (
+            <div key={r.id} className="row small" style={{ gap: 10 }}>
+              <span className="mono faint" style={{ width: 22, textAlign: 'right' }}>{i + 1}</span>
+              <span className="grow ellipsis">{r.name}</span>
+              {value(r)}
+            </div>
+          ))}
+          {rows.length > 8 && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver los ${rows.length}`}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Stats() {
   const { can } = useAuth();
   const [from, setFrom] = useState('');
@@ -36,6 +59,25 @@ export default function Stats() {
         <div className="row"><Field label="Desde"><input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field><Field label="Hasta"><input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
           {can('stats.view') && <a className="btn" href="/api/stats/report.csv" style={{ alignSelf: 'flex-end' }}><Download size={16} /> Informe CSV</a>}</div>
       </div>
+      {(() => {
+        const rows: any[] = B.summary?.rows ?? [];
+        const faltas = rows.filter((r) => r.faltas > 0).sort((a, b) => b.faltas - a.faltas || a.fue - b.fue || a.name.localeCompare(b.name));
+        const van = rows.filter((r) => r.fue > 0).sort((a, b) => pct(b.fue, b.convocados) - pct(a.fue, a.convocados) || b.fue - a.fue || a.name.localeCompare(b.name));
+        const noFichan = rows.filter((r) => r.dijo_voy_no_fue > 0).sort((a, b) => b.dijo_voy_no_fue - a.dijo_voy_no_fue || a.name.localeCompare(b.name));
+        return (
+          <div className="stack sm">
+            <div className="grid cols-3" style={{ alignItems: 'start' }}>
+              <Ranking title="Más faltas" rows={faltas} empty="Nadie ha faltado en este periodo."
+                value={(r) => <><span className="badge danger">{r.faltas} {r.faltas === 1 ? 'falta' : 'faltas'}</span>{r.avisadas > 0 && <span className="badge">{r.avisadas} {r.avisadas === 1 ? 'avisada' : 'avisadas'}</span>}</>} />
+              <Ranking title="Los que más van" rows={van} empty="Aún no hay asistencias registradas."
+                value={(r) => <span className="badge ok">{r.fue} de {r.convocados} · {pct(r.fue, r.convocados)}%</span>} />
+              <Ranking title="Dicen «voy» y no fichan" rows={noFichan} empty="Nadie ha dicho que iba sin luego fichar."
+                value={(r) => <span className="badge warn">{r.dijo_voy_no_fue} {r.dijo_voy_no_fue === 1 ? 'vez' : 'veces'}</span>} />
+            </div>
+            <p className="xs faint">{B.summary?.note} «Avisadas»: faltas en las que dijo «no voy».</p>
+          </div>
+        );
+      })()}
       <div className="notice info"><Info size={18} /><span className="small">Estas cifras sirven para organizar la banda. No indican si alguien toca bien o mal, ni deben usarse para comparar a los componentes entre sí.</span></div>
       <div className="grid cols-2" style={{ alignItems: 'start' }}>
         <Block b={B.attendanceByMonth} title="Asistencia por mes">
