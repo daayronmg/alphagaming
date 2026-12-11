@@ -9,7 +9,7 @@ import { rt, useConn, useRealtime } from '../lib/realtime';
 import { get, post, fileUrl } from '../lib/api';
 import { useToast, Modal } from './ui';
 import { onOutbox, pending } from '../lib/offline';
-import { initials } from '../lib/format';
+import { initials, roleLabel } from '../lib/format';
 import { PasskeyOffer } from './PasskeyOffer';
 import { PushOffer } from './PushOffer';
 
@@ -165,7 +165,7 @@ export default function Layout() {
         <div style={{ flex: 1 }} />
         <div className="list-item" style={{ padding: 8 }}>
           <div className="avatar">{me.photo_file_id ? <img src={fileUrl(me.photo_file_id)} alt="" /> : initials(me.name)}</div>
-          <div className="grow"><div className="small ellipsis" style={{ fontWeight: 650 }}>{me.name}</div><div className="xs faint">{me.role === 'director' ? 'Dirección musical' : me.role === 'leader' ? 'Responsable' : 'Componente'}</div></div>
+          <div className="grow"><div className="small ellipsis" style={{ fontWeight: 650 }}>{me.name}</div><div className="xs faint">{roleLabel(me, true)}</div></div>
           <button className="btn icon ghost sm" onClick={async () => { await logout(); nav('/login'); }} title="Cerrar sesión" aria-label="Cerrar sesión"><LogOut size={16} /></button>
         </div>
       </aside>

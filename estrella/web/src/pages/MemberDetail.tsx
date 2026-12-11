@@ -4,7 +4,7 @@ import { Mail, Phone, Music, KeyRound, Link2, Save, History, Shield, Lock, Trash
 import { get, put, post, del } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useLoad, Spinner, ErrorBox, Field, Notice, Modal, useToast } from '../components/ui';
-import { initials, assignmentLabel, fmtDate, fmtDateTime } from '../lib/format';
+import { initials, assignmentLabel, fmtDate, fmtDateTime, roleLabel } from '../lib/format';
 import { AssignmentEditor } from './Members';
 import { AchievementGrid, useAchievements } from '../components/Achievements';
 import { fileUrl } from '../lib/api';
@@ -31,7 +31,7 @@ export default function MemberDetail() {
         <div className="grow stack sm">
           <h1>{x.name}</h1>
           <div className="row" style={{ gap: 6 }}>
-            <span className="badge accent">{x.role === 'director' ? 'Dirección musical' : x.role === 'leader' ? 'Responsable de sección' : 'Componente'}</span>
+            <span className="badge accent">{roleLabel(x, true)}</span>
             {x.status !== 'active' && <span className="badge warn">{x.status === 'baja' ? `Baja${x.left_at ? ' desde ' + fmtDate(x.left_at) : ''}` : 'Pendiente de activar'}</span>}
             {x.joined_at && <span className="badge">Desde {fmtDate(x.joined_at)}</span>}
             {x.assignments.map((a: any) => <span key={a.id} className="badge"><Music size={11} /> {assignmentLabel(a)}{a.is_default ? ' (principal)' : ''}</span>)}

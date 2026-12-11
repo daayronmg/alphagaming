@@ -23,3 +23,11 @@ export const toLocalInput = (d?: string | Date | null) => {
 };
 export const fromLocalInput = (s: string) => (s ? new Date(s).toISOString() : null);
 export const assignmentLabel = (a: { instrument: string; voice?: string | null }) => `${a.instrument}${a.voice ? ` · ${a.voice}` : ''}`;
+
+/** Cómo se presenta a alguien en la app. El equipo de redes sale como «Redes» (también quien además es dirección). */
+export function roleLabel(u: { role: string; permissions?: string[] | null }, long = false) {
+  const redes = !!u.permissions?.includes('redes.inscripciones');
+  if (u.role === 'director') return redes ? 'Redes' : long ? 'Dirección musical' : 'Dirección';
+  if (u.role === 'leader') return (long ? 'Responsable de sección' : 'Responsable') + (redes ? ' · Redes' : '');
+  return redes ? 'Redes' : 'Componente';
+}
