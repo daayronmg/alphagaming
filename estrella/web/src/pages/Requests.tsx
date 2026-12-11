@@ -11,9 +11,11 @@ const LABELS: Record<string, string> = {
 };
 const wa = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '').replace(/^(?=[6789]\d{8}$)/, '34')}`;
 
-export default function Requests() {
+/** Bandeja de la dirección. Con only="ingreso" es la sección «Inscripciones» del equipo de redes. */
+export default function Requests({ only }: { only?: 'ingreso' }) {
   const toast = useToast();
-  const [kind, setKind] = useState<'actuacion' | 'ingreso'>('actuacion');
+  const [kindSel, setKind] = useState<'actuacion' | 'ingreso'>('actuacion');
+  const kind = only ?? kindSel;
   const [show, setShow] = useState<'abiertas' | 'cerradas'>('abiertas');
   const list = useLoad(() => get<any[]>('/solicitudes'), []);
   useRealtime((m) => { if (m.t === 'solicitud') list.reload(); }, []);
@@ -40,14 +42,19 @@ export default function Requests() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><div className="eyebrow">Desde la web pública</div><h1>Solicitudes</h1></div>
-        <Tabs value={kind} onChange={setKind} items={[
+        <div><div className="eyebrow">{only ? 'Equipo de redes' : 'Desde la web pública'}</div><h1>{only ? 'Inscripciones' : 'Solicitudes'}</h1></div>
+        {!only && <Tabs value={kind} onChange={setKind} items={[
           { value: 'actuacion', label: <>Actuaciones{n('actuacion') ? <span className="badge warn" style={{ marginLeft: 6 }}>{n('actuacion')}</span> : null}</> },
           { value: 'ingreso', label: <>Quieren entrar{n('ingreso') ? <span className="badge warn" style={{ marginLeft: 6 }}>{n('ingreso')}</span> : null}</> },
-        ]} />
+        ]} />}
       </div>
-      <p className="muted small">Lo que la gente envía desde la página pública de la banda. Solo lo ve la dirección.
-        Enlace para compartir: <strong>{location.origin}/{kind === 'actuacion' ? 'contratar' : 'unete'}</strong></p>
+      {only ? (
+        <p className="muted small">La gente que se apunta para entrar en la banda desde la web. Te llega un correo con cada inscripción nueva.
+          Enlace para redes: <strong>{location.origin}/unete</strong></p>
+      ) : (
+        <p className="muted small">Lo que la gente envía desde la página pública de la banda. Solo lo ve la dirección (y el equipo de redes, las inscripciones).
+          Enlace para compartir: <strong>{location.origin}/{kind === 'actuacion' ? 'contratar' : 'unete'}</strong></p>
+      )}
       <div className="chips" style={{ margin: '10px 0 14px' }}>
         {(['abiertas', 'cerradas'] as const).map((v) => <button key={v} className={`chip ${show === v ? 'on' : ''}`} onClick={() => setShow(v)}>{v === 'abiertas' ? 'Por atender' : 'Cerradas'}</button>)}
       </div>
@@ -79,7 +86,7 @@ export default function Requests() {
                 {r.phone && <a className="btn sm" href={wa(r.phone)} target="_blank" rel="noreferrer"><MessageCircle size={15} /> WhatsApp</a>}
                 {r.email && <a className="btn sm" href={`mailto:${r.email}`}><Mail size={15} /> {r.email}</a>}
               </div>
-              <textarea className="input" rows={2} placeholder="Nota interna (precio hablado, fecha de prueba…)" defaultValue={r.note ?? ''} onBlur={(e) => saveNote(r, e.target.value.trim())} />
+              <textarea className="input" rows={2} placeholder={kind === 'ingreso' ? 'Nota interna (le he escrito, viene el jueves a probar…)' : 'Nota interna (precio hablado, fecha de prueba…)'} defaultValue={r.note ?? ''} onBlur={(e) => saveNote(r, e.target.value.trim())} />
               <div className="row wrap">
                 {r.status !== 'en_curso' && r.status !== 'cerrada' && <button className="btn sm primary" onClick={() => setStatus(r, 'en_curso')}>Lo llevo yo</button>}
                 {r.status !== 'cerrada' ? <button className="btn sm" onClick={() => setStatus(r, 'cerrada')}>Cerrar</button>

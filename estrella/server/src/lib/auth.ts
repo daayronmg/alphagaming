@@ -91,7 +91,7 @@ export async function userFromToken(token: string | undefined): Promise<{ user: 
   const canSwitchMode = real.role === 'director' || real.role === 'leader' || real.permissions.includes('mode.switch');
   // modo músico: mismo usuario, pero con los permisos de un componente (sin dirección ni responsabilidades)
   const user: AuthUser = canSwitchMode && s.acting_member
-    ? { ...real, role: 'member', permissions: real.permissions.filter((p) => p === 'library.private' || p === 'mode.switch'), leaderOf: [], canSwitchMode, actingMember: true }
+    ? { ...real, role: 'member', permissions: real.permissions.filter((p) => p === 'library.private' || p === 'mode.switch' || p === 'redes.inscripciones'), leaderOf: [], canSwitchMode, actingMember: true }
     : { ...real, canSwitchMode, actingMember: false };
   if (sessionCache.size > 2000) sessionCache.clear();
   sessionCache.set(sid, { at: Date.now(), user, lastSeen: new Date(s.last_seen_at).getTime() });
@@ -143,6 +143,7 @@ export const GLOBAL_PERMISSIONS = {
   'announce.all': 'Publicar avisos a toda la banda',
   'academy.manage': 'Crear y revisar contenidos de la academia',
   'stats.view': 'Consultar estadísticas de dirección',
+  'redes.inscripciones': 'Equipo de redes: ver las inscripciones de quien quiere entrar en la banda (y recibir un correo con cada una)',
 } as const;
 // Permisos que se pueden conceder a un responsable dentro de su sección:
 export const SECTION_PERMISSIONS = {

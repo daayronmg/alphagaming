@@ -528,6 +528,29 @@ test('web pública: cualquiera envía una solicitud sin cuenta; solo la direcci�
   assert.equal((await emilio('/solicitudes/pendientes')).data.count, 0);
 });
 
+test('inscripciones: el equipo de redes ve solo las de quien quiere entrar; sin el permiso, nada', async () => {
+  const send = (body: unknown) => fetch(`${base}/publico/solicitudes`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-estrella': '1' }, body: JSON.stringify(body) });
+  assert.equal((await (await login('componente.d@estrella.demo'))('/solicitudes')).status, 403);
+  await pool.query(`update users set permissions = array['redes.inscripciones'] where email = 'componente.d@estrella.demo'`);
+  const d = await login('componente.d@estrella.demo');
+  try {
+    assert.equal((await send({ kind: 'ingreso', name: 'Lucía Nueva', phone: '611 22 33 44', data: { instrumento: 'Corneta', edad: '16' } })).status, 200);
+    assert.equal((await send({ kind: 'actuacion', name: 'Cofradía X', phone: '600 11 22 33' })).status, 200);
+    const list = await d('/solicitudes');
+    assert.equal(list.status, 200);
+    assert.ok(list.data.length >= 1);
+    assert.ok(list.data.every((r: any) => r.kind === 'ingreso'));
+    assert.equal((await d('/solicitudes/pendientes')).data.count, list.data.filter((r: any) => r.status === 'nueva').length);
+    const emilio = await login('emilio@estrella.demo');
+    const act = (await emilio('/solicitudes')).data.find((r: any) => r.name === 'Cofradía X');
+    assert.equal((await d(`/solicitudes/${act.id}`, 'PATCH', { status: 'cerrada' })).status, 404); // las actuaciones no son suyas
+    const ins = list.data.find((r: any) => r.name === 'Lucía Nueva');
+    assert.equal((await d(`/solicitudes/${ins.id}`, 'PATCH', { status: 'en_curso' })).data.status, 'en_curso');
+  } finally {
+    await pool.query(`update users set permissions = '{}' where email = 'componente.d@estrella.demo'`);
+  }
+});
+
 test('QR fijo de la entrada: ficha en el ensayo de ahora; un componente no ve el código; un código viejo no vale', async () => {
   const emilio = await login('emilio@estrella.demo');
   const a = await login('componente.a@estrella.demo');
