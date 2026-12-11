@@ -561,7 +561,7 @@ test('QR fijo de la entrada: ficha en el ensayo de ahora; un componente no ve el
   // sin ensayo en curso
   const none = await a('/events/fichar', 'POST', { code });
   assert.equal(none.status, 400);
-  const ev = await emilio('/events', 'POST', { type: 'ensayo', title: 'Ensayo QR entrada', starts_at: new Date(Date.now() - 10 * 60_000).toISOString(), call_at: new Date(Date.now() - 10 * 60_000).toISOString(), section_ids: [], notify: false });
+  const ev = await emilio('/events', 'POST', { type: 'ensayo', title: 'Ensayo QR entrada', starts_at: new Date(Date.now() - 20 * 60_000).toISOString(), call_at: new Date(Date.now() - 20 * 60_000).toISOString(), section_ids: [], notify: false });
   assert.equal(ev.status, 200);
   assert.equal((await a('/events/fichar', 'POST', { code: code + 'x' })).status, 400);
   const r = await a('/events/fichar', 'POST', { code });
@@ -569,12 +569,16 @@ test('QR fijo de la entrada: ficha en el ensayo de ahora; un componente no ve el
   const mine = r.data.events.find((e: any) => e.id === ev.data.id);
   assert.equal(mine.status, 'retraso');
   assert.equal((await a('/events/fichar', 'POST', { code })).data.events.find((e: any) => e.id === ev.data.id).duplicate, true);
+  // 10 minutos tarde todavía cuenta como puntual (el retraso empieza a los 15)
+  const ev2 = await emilio('/events', 'POST', { type: 'ensayo', title: 'Ensayo QR puntual', starts_at: new Date(Date.now() - 10 * 60_000).toISOString(), call_at: new Date(Date.now() - 10 * 60_000).toISOString(), section_ids: [], notify: false });
+  const b = await login('componente.b@estrella.demo');
+  assert.equal((await b('/events/fichar', 'POST', { code })).data.events.find((e: any) => e.id === ev2.data.id).status, 'presente');
   const row = (await pool.query(`select a.status, a.method from attendance a join users u on u.id = a.user_id where a.event_id = $1 and u.email = 'componente.a@estrella.demo'`, [ev.data.id])).rows[0];
   assert.deepEqual([row.status, row.method], ['retraso', 'qr']);
   const nuevo = (await emilio('/events/qr-entrada/nuevo', 'POST', {})).data.code;
   assert.notEqual(nuevo, code);
   assert.equal((await a('/events/fichar', 'POST', { code })).status, 400);
-  await pool.query(`update events set status = 'cancelado' where id = $1`, [ev.data.id]);
+  await pool.query(`update events set status = 'cancelado' where id = any($1)`, [[ev.data.id, ev2.data.id]]);
 });
 
 test('avisos con fotos: la dirección sube la foto y la adjunta; la banda la ve; un componente no sube', async () => {

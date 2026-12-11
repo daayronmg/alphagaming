@@ -13,6 +13,8 @@ eventsRouter.use(requireAuth);
 const manage = requirePerm('events.manage');
 
 const EVENT_TYPES = ['ensayo', 'actuacion', 'concierto', 'procesion', 'otro'] as const;
+/** Al fichar, se cuenta como retraso si se llega más de estos minutos tarde. */
+const LATE_AFTER_MIN = 15;
 const ATT_STATUS = ['presente', 'ausente', 'retraso', 'justificada', 'pendiente'] as const;
 
 function convoked(user: AuthUser, e: { section_ids: number[] }) {
@@ -93,7 +95,7 @@ eventsRouter.post('/:id/fichaje', h(async (req, res) => {
   const existing = await one<any>('select status from attendance where event_id = $1 and user_id = $2', [e.id, req.user!.id]);
   if (existing && ['presente', 'retraso'].includes(existing.status)) return res.json({ ok: true, duplicate: true, status: existing.status });
   const late = Math.floor((now - new Date(e.call_at ?? e.starts_at).getTime()) / 60_000);
-  const status = late > 5 ? 'retraso' : 'presente';
+  const status = late > LATE_AFTER_MIN ? 'retraso' : 'presente';
   await recordAttendance(e.id, req.user!.id, status, status === 'retraso' ? late : null, null, req.user!.id, 'gps');
   hub.toStaff({ t: 'attendance:changed', eventId: e.id });
   hub.toUser(req.user!.id, { t: 'attendance', eventId: e.id, status });
@@ -129,7 +131,7 @@ eventsRouter.post('/fichar', h(async (req, res) => {
     const existing = await one<any>('select status from attendance where event_id = $1 and user_id = $2', [e.id, req.user!.id]);
     if (existing && ['presente', 'retraso'].includes(existing.status)) { out.push({ id: e.id, title: e.title, status: existing.status, duplicate: true }); continue; }
     const late = Math.floor((now - new Date(e.call_at ?? e.starts_at).getTime()) / 60_000);
-    const status = late > 5 ? 'retraso' : 'presente';
+    const status = late > LATE_AFTER_MIN ? 'retraso' : 'presente';
     await recordAttendance(e.id, req.user!.id, status, status === 'retraso' ? late : null, null, req.user!.id, 'qr');
     hub.toStaff({ t: 'attendance:changed', eventId: e.id });
     hub.toUser(req.user!.id, { t: 'attendance', eventId: e.id, status });
@@ -311,7 +313,7 @@ eventsRouter.post('/:id/checkin', h(async (req, res) => {
   if (existing && ['presente', 'retraso'].includes(existing.status)) return res.json({ ok: true, duplicate: true, status: existing.status });
   const ref = new Date(e.call_at ?? e.starts_at).getTime();
   const late = Math.floor((now - ref) / 60_000);
-  const status = late > 5 ? 'retraso' : 'presente';
+  const status = late > LATE_AFTER_MIN ? 'retraso' : 'presente';
   await recordAttendance(e.id, req.user!.id, status, status === 'retraso' ? late : null, null, req.user!.id, 'qr');
   hub.toStaff({ t: 'attendance:changed', eventId: e.id });
   res.json({ ok: true, status, minutes_late: status === 'retraso' ? late : null });
