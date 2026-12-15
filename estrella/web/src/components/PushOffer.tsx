@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Bell } from './icons';
 import { Modal, useToast } from './ui';
-import { pushSupported, pushActive, enablePush, declinePush, pushDeclined, isStandalone } from '../lib/push';
+import { pushSupported, pushActive, enablePush, declinePush, pushDeclined, isIos, isStandalone } from '../lib/push';
 
-/** Una vez por móvil (con la app instalada): propone activar los avisos de ensayos y actuaciones. */
+/** Al entrar en la web, si este móvil u ordenador no tiene los avisos activados, propone activarlos («Ahora no» lo deja hasta la próxima vez que entre). */
 export function PushOffer() {
   const toast = useToast();
   const [show, setShow] = useState(false);
+  const [ios, setIos] = useState(false); // iPhone en Safari: primero hay que añadir la app a la pantalla de inicio
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!pushSupported() || pushDeclined() || Notification.permission === 'denied') return;
-    if (!isStandalone() && !/android/i.test(navigator.userAgent)) return; // en ordenador o Safari sin instalar, no molestar
+    if (pushDeclined()) return;
+    if (isIos() && !isStandalone()) { const t = setTimeout(() => { setIos(true); setShow(true); }, 2500); return () => clearTimeout(t); }
+    if (!pushSupported() || Notification.permission === 'denied') return;
     let t: ReturnType<typeof setTimeout>;
     const check = async () => {
       // si hay otra ventana abierta (p. ej. la de Face ID), esperar a que se cierre
@@ -27,6 +29,19 @@ export function PushOffer() {
     try { await enablePush(); toast({ kind: 'ok', text: 'Avisos activados: te llegarán los ensayos al móvil.' }); setShow(false); }
     catch (e) { toast({ kind: 'error', text: (e as Error).message }); } finally { setBusy(false); }
   };
+  if (ios) return (
+    <Modal title="Activa los avisos de la banda" onClose={no} footer={<button className="btn primary" onClick={no}>Entendido</button>}>
+      <div className="stack" style={{ alignItems: 'center', textAlign: 'center' }}>
+        <Bell size={56} />
+        <p style={{ margin: 0 }}>En iPhone, para que te lleguen los avisos de ensayos, añade la app a la pantalla de inicio:</p>
+        <ol style={{ margin: 0, textAlign: 'left', paddingLeft: 20 }}>
+          <li>Toca el botón <b>Compartir</b> de Safari (el cuadrado con la flecha).</li>
+          <li>Elige <b>Añadir a pantalla de inicio</b>.</li>
+          <li>Abre la app desde el icono nuevo y dale a <b>Activar avisos</b>.</li>
+        </ol>
+      </div>
+    </Modal>
+  );
   return (
     <Modal title="¿Te avisamos de los ensayos?" onClose={no}
       footer={<><button className="btn" onClick={no}>Ahora no</button><button className="btn primary" disabled={busy} onClick={yes}><Bell size={18} /> Activar avisos</button></>}>

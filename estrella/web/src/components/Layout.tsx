@@ -203,7 +203,7 @@ export default function Layout() {
         <button onClick={() => setMore(true)} aria-label="Perfil y más opciones" className={more ? 'active' : ''}>{me.photo_file_id ? <span className="nav-avatar"><img src={fileUrl(me.photo_file_id)} alt="" /></span> : <UserRound size={24} />}{doubtCount > 0 && <span className="dot" />}<span>Más</span></button>
       </nav>
       {loc.pathname === '/' && !live && <PasskeyOffer />}
-      {(loc.pathname === '/' || loc.pathname === '/calendario') && !live && <PushOffer />}
+      {!live && <PushOffer />}
       {more && (
         <Modal title={appName} onClose={() => setMore(false)}>
           <div className="stack sm">

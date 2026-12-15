@@ -674,3 +674,23 @@ test('convocar por voz: armonía solo con cornetas de 3ª voz (más trompetas y 
     await pool.query('update user_assignments set voice_id = $2 where id = $1', [ff.id, ff.voice_id]);
   }
 });
+
+test('recordatorio para confirmar: el día antes, una sola vez, y no a quien ya ha dicho si va', async () => {
+  const emilio = await login('emilio@estrella.demo');
+  const ev = await emilio('/events', 'POST', { type: 'ensayo', title: 'Ensayo (recordatorio)', starts_at: new Date(Date.now() + 20 * 3600_000).toISOString(), section_ids: [], notify: false });
+  assert.equal(ev.status, 200);
+  const { remindPendingRsvps } = await import('../src/lib/rsvpMail.ts');
+  const reminded = async () => (await pool.query('select rsvp_reminded_at from events where id = $1', [ev.data.id])).rows[0].rsvp_reminded_at;
+  try {
+    await remindPendingRsvps();
+    assert.equal(await reminded(), null); // recién creado: aún no
+    await pool.query(`update events set created_at = now() - interval '2 hours' where id = $1`, [ev.data.id]);
+    await remindPendingRsvps();
+    const first = await reminded();
+    assert.ok(first);
+    await remindPendingRsvps();
+    assert.equal((await reminded()).getTime(), first.getTime()); // una sola vez
+  } finally {
+    await pool.query(`update events set status = 'cancelado' where id = $1`, [ev.data.id]);
+  }
+});

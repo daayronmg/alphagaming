@@ -42,5 +42,6 @@ export async function disablePush(): Promise<void> {
 }
 
 export const testPush = () => post<{ sent: number }>('/push/test');
-export const declinePush = () => { try { localStorage.setItem('estrella.push.no', '1'); } catch { /* nada */ } };
-export const pushDeclined = () => { try { return localStorage.getItem('estrella.push.no') === '1'; } catch { return false; } };
+// «Ahora no» solo vale para esta visita: la próxima vez que entre se le vuelve a proponer
+export const declinePush = () => { try { sessionStorage.setItem('estrella.push.no', '1'); } catch { /* nada */ } };
+export const pushDeclined = () => { try { return sessionStorage.getItem('estrella.push.no') === '1'; } catch { return false; } };
