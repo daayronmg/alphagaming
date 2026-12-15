@@ -6,7 +6,7 @@ import { h, parse, HttpError } from '../lib/http.ts';
 import { requireAuth, requirePerm, can, sectionsWith, isStaff, randomToken, type AuthUser } from '../lib/auth.ts';
 import { hub } from '../realtime.ts';
 import { toCsv } from '../lib/csv.ts';
-import { sendRsvpInvites, sendEventChange } from '../lib/rsvpMail.ts';
+import { sendRsvpInvites, sendEventChange, remindEvent, sendReminderPreview } from '../lib/rsvpMail.ts';
 
 export const eventsRouter = Router();
 eventsRouter.use(requireAuth);
@@ -143,6 +143,18 @@ eventsRouter.post('/fichar', h(async (req, res) => {
     out.push({ id: e.id, title: e.title, status, minutes_late: status === 'retraso' ? late : null });
   }
   res.json({ ok: true, events: out });
+}));
+
+/** Recordatorio para confirmar: «me» = me lo manda solo a mí para verlo; «pending» = ahora a los que no han confirmado. */
+eventsRouter.post('/:id/recordatorio', manage, h(async (req, res) => {
+  const b = parse(z.object({ to: z.enum(['me', 'pending']) }), req.body);
+  const e = await one<any>('select id, title, status, starts_at from events where id = $1', [req.params.id]);
+  if (!e) throw new HttpError(404, 'Evento no encontrado.');
+  if (e.status !== 'programado' || new Date(e.starts_at) < new Date()) throw new HttpError(400, 'Este evento ya no admite confirmaciones.');
+  if (b.to === 'me') { await sendReminderPreview(e.id, req.user!.id); return res.json({ sent: 1 }); }
+  const sent = await remindEvent(e.id, e.title);
+  await q('update events set rsvp_reminded_at = now() where id = $1', [e.id]);
+  res.json({ sent });
 }));
 
 eventsRouter.get('/:id', h(async (req, res) => {
