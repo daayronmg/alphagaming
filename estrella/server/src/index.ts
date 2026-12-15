@@ -33,8 +33,9 @@ const housekeeping = async () => {
 housekeeping();
 setInterval(housekeeping, 60 * 60_000);
 // avisos sin leer a las 3 horas: se recuerdan una vez
-const { remindUnreadAnnouncements } = await import('./lib/rsvpMail.ts');
-const reminders = () => remindUnreadAnnouncements().catch((e) => console.error('[recordatorios]', e));
+// y el día antes de cada ensayo, a quien no ha dicho si va
+const { remindUnreadAnnouncements, remindPendingRsvps } = await import('./lib/rsvpMail.ts');
+const reminders = () => Promise.all([remindUnreadAnnouncements(), remindPendingRsvps()]).catch((e) => console.error('[recordatorios]', e));
 setTimeout(reminders, 60_000);
 setInterval(reminders, 10 * 60_000);
 

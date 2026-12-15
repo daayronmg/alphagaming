@@ -50,15 +50,40 @@ const realEmail = (e: string) => !/@sin-correo\.|\.demo$|@example\./i.test(e);
 
 /** Manda la convocatoria a cada componente convocado con correo. Devuelve cuántos se enviaron. */
 export async function sendRsvpInvites(eventId: string): Promise<number> {
+  const members = await convokedMembers(eventId);
+  return sendRsvpTo(eventId, members.map((m) => m.id));
+}
+
+/**
+ * Recordatorio para confirmar: unas 30 horas antes de cada ensayo o actuación, a los convocados que aún no
+ * han dicho si van se les manda otra vez (aviso al móvil y correo con «Voy» / «No voy»). Una vez por evento.
+ * Cada evento va por separado: la armonía solo a los de armonía, el ensayo general a toda la banda.
+ */
+export async function remindPendingRsvps() {
+  const due = await q<any>(`update events set rsvp_reminded_at = now()
+    where rsvp_reminded_at is null and status = 'programado' and starts_at > now() + interval '2 hours' and starts_at < now() + interval '30 hours'
+      and created_at < now() - interval '1 hour'
+    returning id, title`);
+  for (const e of due) {
+    const members = await convokedMembers(e.id);
+    const answered = new Set((await q<any>('select user_id from event_rsvp where event_id = $1', [e.id])).map((r) => r.user_id));
+    const ids = members.map((m) => m.id).filter((id) => !answered.has(id));
+    if (!ids.length) continue;
+    const n = await sendRsvpTo(e.id, ids, true);
+    console.log(`[recordatorio] ${e.title}: ${ids.length} sin confirmar, ${n} correos`);
+  }
+}
+
+async function sendRsvpTo(eventId: string, userIds: string[], reminder = false): Promise<number> {
   const e = await one<any>(`select id, type, title, starts_at, call_at, location, uniform, notes, status from events where id = $1`, [eventId]);
   if (!e || e.status !== 'programado' || new Date(e.starts_at) < new Date()) return 0;
-  const members = await convokedMembers(eventId);
-  const users = await q<any>(`select id, name, email from users where id = any($1) and status = 'active'`, [members.map((m) => m.id)]);
+  const users = await q<any>(`select id, name, email from users where id = any($1) and status = 'active'`, [userIds]);
   const start = new Date(e.starts_at);
   const day = fmtDay(start);
   const when = e.call_at ? `citación a las ${fmtTime(new Date(e.call_at))}` : `a las ${fmtTime(start)}`;
+  const subject = `${reminder ? 'Confirma: ' : ''}${e.title} · ${day}`;
   // aviso en el móvil a quien tenga la app instalada con los avisos activados
-  await pushUsers(users.map((u) => u.id), { title: `${e.title} · ${day}`, body: `${when[0].toUpperCase()}${when.slice(1)}${e.location ? ` · ${e.location}` : ''}. ¿Vas? Dale a Voy o No voy.`, url: `/eventos/${e.id}`, tag: `evento-${e.id}` })
+  await pushUsers(users.map((u) => u.id), { title: subject, body: `${reminder ? 'Aún no has dicho si vas. ' : ''}${when[0].toUpperCase()}${when.slice(1)}${e.location ? ` · ${e.location}` : ''}. ¿Vas? Dale a Voy o No voy.`, url: `/eventos/${e.id}`, tag: `evento-${e.id}` })
     .catch((x) => console.error('[aviso]', x));
   let sent = 0;
   for (const u of users.filter((x) => realEmail(x.email))) {
@@ -66,14 +91,14 @@ export async function sendRsvpInvites(eventId: string): Promise<number> {
     const no = `${config.publicUrl}/api/rsvp/${await rsvpToken(e.id, u.id, 'no_asistire')}`;
     const first = u.name.split(' ')[0];
     const text = `Hola ${first}:\n\n${e.title}\n${day}, ${when}${e.location ? `\nLugar: ${e.location}` : ''}${e.uniform ? `\nUniformidad: ${e.uniform}` : ''}${e.notes ? `\n\n${e.notes}` : ''}\n\n¿Vas?\n· Voy: ${yes}\n· No voy: ${no}\n\nTambién puedes responder desde ${config.publicUrl}\n`;
-    const html = mailHtml({ first, title: e.title, day, when, location: e.location, uniform: e.uniform, notes: e.notes, yes, no });
-    if (await sendMail(u.email, `${e.title} · ${day}`, text, html)) sent++;
+    const html = mailHtml({ first, title: e.title, day, when, location: e.location, uniform: e.uniform, notes: e.notes, yes, no, intro: reminder ? 'aún no has confirmado si vienes a:' : undefined });
+    if (await sendMail(u.email, subject, text, html)) sent++;
   }
-  if (sent) console.log(`[convocatoria] ${e.title}: ${sent} correos enviados`);
+  if (sent && !reminder) console.log(`[convocatoria] ${e.title}: ${sent} correos enviados`);
   return sent;
 }
 
-function mailHtml(p: { first: string; title: string; day: string; when: string; location?: string; uniform?: string; notes?: string; yes: string; no: string }) {
+function mailHtml(p: { first: string; title: string; day: string; when: string; location?: string; uniform?: string; notes?: string; yes: string; no: string; intro?: string }) {
   const row = (k: string, v?: string) => (v ? `<tr><td style="padding:4px 12px 4px 0;color:#6b6b6b">${k}</td><td style="padding:4px 0;font-weight:600">${esc(v)}</td></tr>` : '');
   const btn = (href: string, label: string, dark: boolean) =>
     `<a href="${href}" style="display:inline-block;padding:14px 26px;margin:6px 8px 6px 0;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;${dark ? 'background:#0a0a0a;color:#fff' : 'background:#f1efec;color:#0a0a0a;border:1px solid #e1ddd7'}">${label}</a>`;
@@ -81,7 +106,7 @@ function mailHtml(p: { first: string; title: string; day: string; when: string; 
 <div style="max-width:520px;margin:0 auto;padding:28px 16px">
   <div style="text-align:center;margin-bottom:18px"><img src="${config.publicUrl}/logo-256.webp" width="72" height="72" alt="" style="display:inline-block"><div style="font-weight:800;letter-spacing:-.5px;font-size:18px;margin-top:6px">${esc(config.appName)}</div></div>
   <div style="background:#fff;border:1px solid #e6e3de;border-radius:20px;padding:24px">
-    <p style="margin:0 0 6px;color:#6b6b6b">Hola ${esc(p.first)}, la dirección ha programado:</p>
+    <p style="margin:0 0 6px;color:#6b6b6b">Hola ${esc(p.first)}, ${p.intro ?? 'la dirección ha programado:'}</p>
     <h1 style="margin:0 0 14px;font-size:24px;letter-spacing:-.5px">${esc(p.title)}</h1>
     <table style="border-collapse:collapse;font-size:15px">${row('Día', p.day)}${row('Hora', p.when)}${row('Lugar', p.location)}${row('Uniformidad', p.uniform)}</table>
     ${p.notes ? `<p style="margin:14px 0 0;font-size:14px;color:#444;white-space:pre-line">${esc(p.notes)}</p>` : ''}
