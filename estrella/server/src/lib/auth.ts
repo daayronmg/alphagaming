@@ -14,6 +14,8 @@ export interface AuthUser {
   permissions: string[];
   leaderOf: { section_id: number; permissions: string[] }[];
   sectionIds: number[]; // secciones a las que pertenece por sus asignaciones
+  /** instrumento/voz de cada asignación (y todas las voces de ese instrumento) para saber si le convocan por voz */
+  assign?: { section_id: number; instrument_id: number; voice_id: number | null; instrument_voices: number[] }[];
   /** puede cambiar entre modo dirección y modo músico (permiso «mode.switch») */
   canSwitchMode?: boolean;
   /** esta sesión está en modo músico: se le tratan como a un componente más */
@@ -60,12 +62,13 @@ export async function loadUserById(id: string): Promise<AuthUser | undefined> {
   const [u, leaderOf, secs] = await Promise.all([
     one<any>(`select id, name, email, role, permissions from users where id = $1 and status = 'active'`, [id]),
     q<any>('select section_id, permissions from section_leaders where user_id = $1', [id]),
-    q<any>(`select distinct i.section_id from user_assignments a join instruments i on i.id = a.instrument_id where a.user_id = $1`, [id]),
+    q<any>(`select i.section_id, a.instrument_id, a.voice_id, coalesce((select array_agg(v.id) from voices v where v.instrument_id = a.instrument_id), '{}') as instrument_voices
+      from user_assignments a join instruments i on i.id = a.instrument_id where a.user_id = $1`, [id]),
   ]);
   if (!u) return undefined;
   // todos pueden subir sus propias marchas (privadas: solo las ve quien las sube)
   const permissions: string[] = u.permissions?.includes('library.private') ? u.permissions : [...(u.permissions ?? []), 'library.private'];
-  return { ...u, permissions, leaderOf, sectionIds: secs.map((s) => s.section_id) };
+  return { ...u, permissions, leaderOf, sectionIds: [...new Set<number>(secs.map((s) => s.section_id))], assign: secs };
 }
 
 /**

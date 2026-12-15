@@ -17,8 +17,13 @@ const EVENT_TYPES = ['ensayo', 'actuacion', 'concierto', 'procesion', 'otro'] as
 const LATE_AFTER_MIN = 15;
 const ATT_STATUS = ['presente', 'ausente', 'retraso', 'justificada', 'pendiente'] as const;
 
-function convoked(user: AuthUser, e: { section_ids: number[] }) {
-  return e.section_ids.length === 0 || e.section_ids.some((s) => user.sectionIds.includes(s));
+function convoked(user: AuthUser, e: { section_ids: number[]; voice_ids?: number[] }) {
+  const voices = e.voice_ids ?? [];
+  if (!voices.length) return e.section_ids.length === 0 || e.section_ids.some((s) => user.sectionIds.includes(s));
+  const assign = user.assign ?? [];
+  if (!assign.length) return e.section_ids.length === 0;
+  return assign.some((a) => (e.section_ids.length === 0 || e.section_ids.includes(a.section_id))
+    && (!a.instrument_voices.some((v) => voices.includes(v)) || (a.voice_id != null && voices.includes(a.voice_id))));
 }
 
 /** Componentes convocados a un evento (activos y con asignación en las secciones convocadas). */
@@ -29,7 +34,7 @@ export async function convokedMembers(eventId: string) {
     from users u join events e on e.id = $1
     left join user_assignments a on a.user_id = u.id left join instruments i on i.id = a.instrument_id
     left join sections s on s.id = i.section_id left join voices v on v.id = a.voice_id
-    where u.status = 'active' and (cardinality(e.section_ids) = 0 or i.section_id = any(e.section_ids))
+    where u.status = 'active' and assignment_convoked(e.section_ids, e.voice_ids, i.section_id, i.id, a.voice_id)
     group by u.id order by min(s.sort), u.name`, [eventId]);
 }
 
@@ -73,7 +78,7 @@ eventsRouter.put('/lugar-ensayo', manage, h(async (req, res) => {
 /** Ensayos de ahora mismo en los que me tocaría fichar (para que el móvil solo pida la ubicación cuando hace falta). */
 eventsRouter.get('/fichaje/pendiente', h(async (req, res) => {
   if (!(await rehearsalPlace())) return res.json([]);
-  const rows = await q<any>(`select e.id, e.title, e.type, e.section_ids, e.starts_at, e.call_at, e.ends_at, att.status as my_attendance
+  const rows = await q<any>(`select e.id, e.title, e.type, e.section_ids, e.voice_ids, e.starts_at, e.call_at, e.ends_at, att.status as my_attendance
     from events e left join attendance att on att.event_id = e.id and att.user_id = $1
     where e.type = 'ensayo' and e.status = 'programado' and e.starts_at between now() - interval '6 hours' and now() + interval '2 hours'`, [req.user!.id]);
   const now = Date.now();
@@ -175,7 +180,7 @@ const eventBody = z.object({
   type: z.enum(EVENT_TYPES), title: z.string().min(2).max(160),
   starts_at: z.string().datetime({ offset: true }), call_at: z.string().datetime({ offset: true }).nullable().optional(), ends_at: z.string().datetime({ offset: true }).nullable().optional(),
   location: z.string().max(200).nullable().optional(), uniform: z.string().max(500).nullable().optional(), notes: z.string().max(3000).nullable().optional(),
-  responsible_id: z.string().uuid().nullable().optional(), section_ids: z.array(z.number().int()).default([]),
+  responsible_id: z.string().uuid().nullable().optional(), section_ids: z.array(z.number().int()).default([]), voice_ids: z.array(z.number().int()).default([]),
   repertoire: z.array(z.string().uuid()).max(60).optional(),
   status: z.enum(['programado', 'cancelado', 'finalizado']).optional(),
   notify: z.boolean().optional(), // false: no mandar la convocatoria por correo
@@ -184,9 +189,9 @@ const eventBody = z.object({
 eventsRouter.post('/', manage, h(async (req, res) => {
   const b = parse(eventBody, req.body);
   const e = await tx(async (c) => {
-    const e = await one<any>(`insert into events(type, title, starts_at, call_at, ends_at, location, uniform, notes, responsible_id, section_ids, created_by)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
-      [b.type, b.title, b.starts_at, b.call_at ?? null, b.ends_at ?? null, b.location ?? null, b.uniform ?? null, b.notes ?? null, b.responsible_id ?? null, b.section_ids, req.user!.id], c);
+    const e = await one<any>(`insert into events(type, title, starts_at, call_at, ends_at, location, uniform, notes, responsible_id, section_ids, voice_ids, created_by)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
+      [b.type, b.title, b.starts_at, b.call_at ?? null, b.ends_at ?? null, b.location ?? null, b.uniform ?? null, b.notes ?? null, b.responsible_id ?? null, b.section_ids, b.voice_ids, req.user!.id], c);
     for (const [i, m] of (b.repertoire ?? []).entries()) await q('insert into event_repertoire values ($1,$2,$3)', [e.id, m, i], c);
     return e;
   });
@@ -201,7 +206,7 @@ eventsRouter.put('/:id', manage, h(async (req, res) => {
   const old = await one<any>('select * from events where id = $1', [req.params.id]);
   if (!old) throw new HttpError(404, 'Evento no encontrado.');
   await tx(async (c) => {
-    const fields = ['type', 'title', 'starts_at', 'call_at', 'ends_at', 'location', 'uniform', 'notes', 'responsible_id', 'section_ids', 'status'].filter((f) => f in b);
+    const fields = ['type', 'title', 'starts_at', 'call_at', 'ends_at', 'location', 'uniform', 'notes', 'responsible_id', 'section_ids', 'voice_ids', 'status'].filter((f) => f in b);
     if (fields.length) await q(`update events set ${fields.map((f, i) => `${f} = $${i + 2}`).join(', ')} where id = $1`, [req.params.id, ...fields.map((f) => (b as any)[f] ?? null)], c);
     if (b.repertoire) {
       await q('delete from event_repertoire where event_id = $1', [req.params.id], c);
@@ -234,7 +239,7 @@ eventsRouter.delete('/:id', manage, h(async (req, res) => {
 // ===== Confirmación del componente (no es el registro oficial) =====
 eventsRouter.put('/:id/rsvp', h(async (req, res) => {
   const b = parse(z.object({ response: z.enum(['asistire', 'no_asistire']), reason: z.string().max(500).nullable().optional() }), req.body);
-  const e = await one<any>('select section_ids, starts_at, status from events where id = $1', [req.params.id]);
+  const e = await one<any>('select section_ids, voice_ids, starts_at, status from events where id = $1', [req.params.id]);
   if (!e || !convoked(req.user!, e)) throw new HttpError(404, 'Evento no encontrado.');
   if (e.status !== 'programado') throw new HttpError(400, 'El evento ya no admite confirmaciones.');
   if (b.response === 'no_asistire' && !b.reason?.trim()) throw new HttpError(400, 'Indica el motivo de la ausencia.');

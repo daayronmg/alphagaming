@@ -646,3 +646,31 @@ test('aviso sin leer: a las 3 horas se recuerda una sola vez a quien no lo ha ab
   assert.equal(String((await pool.query('select reminded_at from announcements where id = $1', [ann.id])).rows[0].reminded_at), String(first)); // solo una vez
   await emilio(`/comms/announcements/${ann.id}`, 'DELETE');
 });
+
+test('convocar por voz: armonía solo con cornetas de 3ª voz (más trompetas y trombones); la 1ª y la percusión no', async () => {
+  const emilio = await login('emilio@estrella.demo');
+  const secs = (await pool.query(`select id from sections where name in ('Cornetas','Trompetas','Trombones','Bombardinos')`)).rows.map((r) => r.id);
+  const v3 = (await pool.query(`select v.id from voices v join instruments i on i.id = v.instrument_id where i.name = 'Corneta' and v.name like '3%'`)).rows.map((r) => r.id);
+  const voiceOf = async (w: string) => (await pool.query(`select ua.id, ua.voice_id from user_assignments ua join users u on u.id = ua.user_id join instruments i on i.id = ua.instrument_id where u.email = $1 and i.name = 'Corneta'`, [`componente.${w}@estrella.demo`])).rows[0];
+  const [fa, ff] = [await voiceOf('a'), await voiceOf('f')];
+  const v1 = (await pool.query(`select v.id from voices v join instruments i on i.id = v.instrument_id where i.name = 'Corneta' and v.name like '1%'`)).rows[0].id;
+  await pool.query('update user_assignments set voice_id = $2 where id = $1', [fa.id, v3[0]]);
+  await pool.query('update user_assignments set voice_id = $2 where id = $1', [ff.id, v1]);
+  const ev = await emilio('/events', 'POST', { type: 'ensayo', title: 'Armonía (prueba)', starts_at: new Date(Date.now() + 2 * 864e5).toISOString(), section_ids: secs, voice_ids: v3, notify: false });
+  assert.equal(ev.status, 200);
+  try {
+    for (const [who, sees] of [['a', true], ['b', true], ['d', true], ['f', false], ['e', false]] as const) {
+      const m = await login(`componente.${who}@estrella.demo`);
+      assert.equal((await m(`/events/${ev.data.id}`)).status, sees ? 200 : 404, `componente.${who}`);
+      assert.equal(((await m('/events')).data as any[]).some((e) => e.id === ev.data.id), sees, `agenda de componente.${who}`);
+    }
+    const roster = (await emilio(`/events/${ev.data.id}`)).data.roster.map((r: any) => r.name);
+    const names = (await pool.query(`select email, name from users where email like 'componente.%'`)).rows;
+    const nm = (w: string) => names.find((r) => r.email === `componente.${w}@estrella.demo`).name;
+    assert.ok(roster.includes(nm('a')) && roster.includes(nm('b')) && !roster.includes(nm('f')) && !roster.includes(nm('e')));
+  } finally {
+    await pool.query(`update events set status = 'cancelado' where id = $1`, [ev.data.id]);
+    await pool.query('update user_assignments set voice_id = $2 where id = $1', [fa.id, fa.voice_id]);
+    await pool.query('update user_assignments set voice_id = $2 where id = $1', [ff.id, ff.voice_id]);
+  }
+});
