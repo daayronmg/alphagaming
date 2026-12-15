@@ -150,10 +150,10 @@ export function EventForm({ initial, preset, onClose, onSaved }: { initial?: any
   const lib = useLoad(() => get<any[]>('/library/marchas'), []);
   const tomorrow = new Date(Date.now() + 86400000); tomorrow.setHours(20, 30, 0, 0);
   const [f, setF] = useState<any>(() => initial ? { ...initial, starts_at: toLocalInput(initial.starts_at), call_at: toLocalInput(initial.call_at), ends_at: toLocalInput(initial.ends_at), repertoire: initial.repertoire?.map((m: any) => m.id) ?? [] }
-    : { type: preset?.type ?? 'ensayo', title: preset?.title ?? 'Ensayo', starts_at: toLocalInput(tomorrow), call_at: toLocalInput(new Date(tomorrow.getTime() - 15 * 60000)), ends_at: toLocalInput(new Date(tomorrow.getTime() + 2 * 3600000)), location: '', uniform: '', notes: '', responsible_id: '', section_ids: [], repertoire: [] });
+    : { type: preset?.type ?? 'ensayo', title: preset?.title ?? 'Ensayo', starts_at: toLocalInput(tomorrow), call_at: toLocalInput(new Date(tomorrow.getTime() - 15 * 60000)), ends_at: toLocalInput(new Date(tomorrow.getTime() + 2 * 3600000)), location: '', uniform: '', notes: '', responsible_id: '', section_ids: [], voice_ids: [], repertoire: [] });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
   const save = async () => {
-    const body = { type: f.type, title: f.title, starts_at: fromLocalInput(f.starts_at), call_at: fromLocalInput(f.call_at), ends_at: fromLocalInput(f.ends_at), location: f.location || null, uniform: f.uniform || null, notes: f.notes || null, responsible_id: f.responsible_id || null, section_ids: f.section_ids, repertoire: f.repertoire, ...(initial ? { status: f.status } : {}) };
+    const body = { type: f.type, title: f.title, starts_at: fromLocalInput(f.starts_at), call_at: fromLocalInput(f.call_at), ends_at: fromLocalInput(f.ends_at), location: f.location || null, uniform: f.uniform || null, notes: f.notes || null, responsible_id: f.responsible_id || null, section_ids: f.section_ids, voice_ids: f.voice_ids ?? [], repertoire: f.repertoire, ...(initial ? { status: f.status } : {}) };
     try {
       if (initial) { await (await import('../lib/api')).put(`/events/${initial.id}`, body); onSaved(initial.id); }
       else { const r = await post('/events', body); toast({ kind: 'ok', text: 'Evento creado' }); onSaved(r.id); nav(`/eventos/${r.id}`); }
@@ -174,6 +174,12 @@ export function EventForm({ initial, preset, onClose, onSaved }: { initial?: any
         </div>
         <Field label="Secciones convocadas (ninguna = toda la banda)">
           <div className="chips">{(struct.data ?? []).map((s) => <button key={s.id} type="button" className={`chip ${f.section_ids.includes(s.id) ? 'on' : ''}`} onClick={() => setF({ ...f, section_ids: f.section_ids.includes(s.id) ? f.section_ids.filter((x: number) => x !== s.id) : [...f.section_ids, s.id] })}>{s.name}</button>)}</div>
+        </Field>
+        <Field label="Solo algunas voces (opcional: si marcas una voz de un instrumento, de ese instrumento solo van las marcadas)">
+          <div className="chips">{(struct.data ?? []).filter((s) => !f.section_ids.length || f.section_ids.includes(s.id)).flatMap((s) => s.instruments ?? []).flatMap((i: any) => (i.voices ?? []).map((v: any) => {
+            const on = (f.voice_ids ?? []).includes(v.id);
+            return <button key={v.id} type="button" className={`chip ${on ? 'on' : ''}`} onClick={() => setF({ ...f, voice_ids: on ? f.voice_ids.filter((x: number) => x !== v.id) : [...(f.voice_ids ?? []), v.id] })}>{i.name} · {v.name}</button>;
+          }))}</div>
         </Field>
         <Field label="Repertorio">
           <div className="chips">{(lib.data ?? []).map((m) => <button key={m.id} type="button" className={`chip ${f.repertoire.includes(m.id) ? 'on' : ''}`} onClick={() => setF({ ...f, repertoire: f.repertoire.includes(m.id) ? f.repertoire.filter((x: string) => x !== m.id) : [...f.repertoire, m.id] })}>{m.title}</button>)}</div>

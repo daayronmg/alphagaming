@@ -53,14 +53,14 @@ statsRouter.get('/', h(async (req, res) => {
   // Resumen por persona de los ensayos y actos ya pasados a los que estaba convocada:
   // cuántas veces fue, cuántas faltó y cuántas dijo «voy» y luego no fichó (ni la marcaron como presente).
   const summary = await q(`with ev as (
-      select id, starts_at, section_ids from events
+      select id, starts_at, section_ids, voice_ids from events
       where status <> 'cancelado' and starts_at >= $1 and starts_at <= least($2::timestamptz, now() - interval '2 hours')
         and exists (select 1 from attendance x where x.event_id = events.id)),
     conv as (
       select distinct u.id as user_id, ev.id as event_id from users u cross join ev
       left join user_assignments ua on ua.user_id = u.id left join instruments i on i.id = ua.instrument_id
       where u.status = 'active' and not u.is_demo and (u.joined_at is null or ev.starts_at::date >= u.joined_at)
-        and (cardinality(ev.section_ids) = 0 or i.section_id = any(ev.section_ids)) and ($3::int[] is null or i.section_id = any($3)))
+        and assignment_convoked(ev.section_ids, ev.voice_ids, i.section_id, i.id, ua.voice_id) and ($3::int[] is null or i.section_id = any($3)))
     select u.id, u.name, count(*)::int as convocados,
       count(*) filter (where a.status in ('presente','retraso'))::int as fue,
       count(*) filter (where a.status = 'retraso')::int as retrasos,
@@ -74,7 +74,7 @@ statsRouter.get('/', h(async (req, res) => {
 
   const pending = await q(`select e.id, e.title, e.starts_at, (select count(*) from event_rsvp r where r.event_id = e.id)::int as confirmed,
       (select count(*) from event_rsvp r where r.event_id = e.id and r.response = 'no_asistire')::int as declined,
-      (select count(*) from users u where u.status = 'active' and (cardinality(e.section_ids) = 0 or exists (select 1 from user_assignments ua join instruments i on i.id = ua.instrument_id where ua.user_id = u.id and i.section_id = any(e.section_ids))))::int as convoked
+      (select count(*) from users u where u.status = 'active' and (cardinality(e.section_ids) = 0 and cardinality(e.voice_ids) = 0 or exists (select 1 from user_assignments ua join instruments i on i.id = ua.instrument_id where ua.user_id = u.id and assignment_convoked(e.section_ids, e.voice_ids, i.section_id, i.id, ua.voice_id))))::int as convoked
     from events e where e.starts_at > now() and e.status = 'programado' order by e.starts_at limit 10`);
 
   const courses = await q(`select c.title, c.level, count(distinct p.user_id) filter (where p.completed_at is not null)::int as people_with_progress,
