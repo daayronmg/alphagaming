@@ -690,6 +690,10 @@ test('recordatorio para confirmar: el día antes, una sola vez, y no a quien ya 
     assert.ok(first);
     await remindPendingRsvps();
     assert.equal((await reminded()).getTime(), first.getTime()); // una sola vez
+    assert.equal((await emilio(`/events/${ev.data.id}/recordatorio`, 'POST', { to: 'me' })).status, 200);
+    assert.equal((await emilio(`/events/${ev.data.id}/recordatorio`, 'POST', { to: 'pending' })).status, 200);
+    const member = await login('componente.e@estrella.demo');
+    assert.equal((await member(`/events/${ev.data.id}/recordatorio`, 'POST', { to: 'me' })).status, 403);
   } finally {
     await pool.query(`update events set status = 'cancelado' where id = $1`, [ev.data.id]);
   }

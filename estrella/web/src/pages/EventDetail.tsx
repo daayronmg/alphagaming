@@ -102,6 +102,7 @@ export default function EventDetail() {
         )}
       </div>
 
+      {manage && e.status === 'programado' && new Date(e.starts_at) > new Date() && <ReminderCard e={e} onDone={ev.reload} />}
       {(e.can_record || manage) && (
         <div className="stack">
           <Tabs value={tab} onChange={setTab} items={[{ value: 'asistencia', label: 'Asistencia' }, { value: 'plan', label: 'Plan de trabajo' }, { value: 'resumen', label: 'Resumen y pasajes' }]} />
@@ -243,5 +244,33 @@ function AttLog({ eventId, onClose }: { eventId: string; onClose: () => void }) 
       <div className="stack sm">{(l.data ?? []).map((x) => <div key={x.id} className="small"><span className="faint">{fmtDateTime(x.at)}</span> · {x.user_name}: {x.old_status ? ATT_LABEL[x.old_status] : '—'} → <strong>{ATT_LABEL[x.new_status]}</strong> · {x.changed_by_name} ({x.method})</div>)}
         {!l.data?.length && <p className="muted small">Sin cambios registrados.</p>}</div>
     </Modal>
+  );
+}
+
+/** Recordatorio para confirmar asistencia: sale solo el día antes; aquí se puede ver cómo llega o mandarlo ya. */
+function ReminderCard({ e, onDone }: { e: any; onDone: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState('');
+  const pending = (e.roster ?? []).filter((r: any) => !r.rsvp).length;
+  const send = async (to: 'me' | 'pending') => {
+    if (to === 'pending' && !confirm(`¿Mandar ahora el recordatorio a los ${pending || ''} que no han confirmado?`)) return;
+    setBusy(to);
+    try {
+      const r = await post<{ sent: number }>(`/events/${e.id}/recordatorio`, { to });
+      toast({ kind: 'ok', text: to === 'me' ? 'Te lo hemos mandado: mira el móvil y el correo.' : `Recordatorio enviado a ${r.sent} ${r.sent === 1 ? 'persona' : 'personas'}.` });
+      onDone();
+    } catch (x) { toast({ kind: 'error', text: (x as Error).message }); } finally { setBusy(''); }
+  };
+  return (
+    <div className="card row between" style={{ flexWrap: 'wrap', gap: 10 }}>
+      <div>
+        <b>Recordatorio para confirmar</b>
+        <div className="small muted">{e.rsvp_reminded_at ? `Enviado el ${fmtDateTime(e.rsvp_reminded_at)} a los que no habían confirmado.` : 'Se manda solo el día antes a los que no han dicho si van.'}</div>
+      </div>
+      <div className="row" style={{ gap: 6 }}>
+        <button className="btn sm" disabled={!!busy} onClick={() => send('me')}>Mandármelo a mí</button>
+        <button className="btn sm primary" disabled={!!busy} onClick={() => send('pending')}>Recordar ahora</button>
+      </div>
+    </div>
   );
 }

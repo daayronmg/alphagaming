@@ -64,15 +64,22 @@ export async function remindPendingRsvps() {
     where rsvp_reminded_at is null and status = 'programado' and starts_at > now() + interval '2 hours' and starts_at < now() + interval '30 hours'
       and created_at < now() - interval '1 hour'
     returning id, title`);
-  for (const e of due) {
-    const members = await convokedMembers(e.id);
-    const answered = new Set((await q<any>('select user_id from event_rsvp where event_id = $1', [e.id])).map((r) => r.user_id));
-    const ids = members.map((m) => m.id).filter((id) => !answered.has(id));
-    if (!ids.length) continue;
-    const n = await sendRsvpTo(e.id, ids, true);
-    console.log(`[recordatorio] ${e.title}: ${ids.length} sin confirmar, ${n} correos`);
-  }
+  for (const e of due) await remindEvent(e.id, e.title);
 }
+
+/** Recordatorio a los convocados de un evento que aún no han dicho si van. Devuelve a cuántos. */
+export async function remindEvent(eventId: string, title = '') {
+  const members = await convokedMembers(eventId);
+  const answered = new Set((await q<any>('select user_id from event_rsvp where event_id = $1', [eventId])).map((r) => r.user_id));
+  const ids = members.map((m) => m.id).filter((id) => !answered.has(id));
+  if (!ids.length) return 0;
+  const n = await sendRsvpTo(eventId, ids, true);
+  console.log(`[recordatorio] ${title || eventId}: ${ids.length} sin confirmar, ${n} correos`);
+  return ids.length;
+}
+
+/** Prueba: el recordatorio tal como le llega a un componente, solo a quien lo pide. */
+export const sendReminderPreview = (eventId: string, userId: string) => sendRsvpTo(eventId, [userId], true);
 
 async function sendRsvpTo(eventId: string, userIds: string[], reminder = false): Promise<number> {
   const e = await one<any>(`select id, type, title, starts_at, call_at, location, uniform, notes, status from events where id = $1`, [eventId]);
