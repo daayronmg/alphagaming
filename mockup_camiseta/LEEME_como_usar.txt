@@ -1,0 +1,48 @@
+MOCKUP CAMISETA DE FÚTBOL – PHOTOSHOP
+=====================================
+Lienzo: 4000 x 4000 px, RGB, fondo transparente por capas. Dos vistas: frontal y espalda.
+
+ARCHIVOS
+- mockup_camiseta_frontal.psd   -> vista delantera (cuello en pico)
+- mockup_camiseta_espalda.psd   -> vista trasera (cuello redondo, nombre y dorsal)
+- mapa_desplazamiento_*.psd     -> para que tu diseño siga las arrugas (opcional)
+- preview_*.jpg                 -> vista previa de cómo queda
+
+CAPAS (de arriba abajo, dentro del grupo CAMISETA)
+  LUCES (Trama)                      brillos del tejido
+  SOMBRAS (Multiplicar)              pliegues, volumen y sombras
+  Textura tejido malla (Superponer)  la malla de camiseta deportiva
+  Cuello interior / Interior cuello / Cuello / Puños   colores de ribetes
+  >> Patrocinador / Escudo / Nombre y dorsal (placeholders de ejemplo)
+  >> Diseño ejemplo - Franja
+  >> TU DISEÑO AQUÍ - Fondo ejemplo
+  BASE - Color camiseta              la silueta (todas las demás capas están recortadas a ella)
+
+CÓMO PONER TU DISEÑO
+1. Borra u oculta las capas que empiezan por ">>" (son solo un ejemplo).
+2. Selecciona la capa ">> TU DISEÑO AQUÍ" y pega/arrastra tu diseño justo encima.
+3. Si tu capa no queda recortada a la camiseta: Alt + clic entre las dos capas
+   (o Ctrl+Alt+G / Cmd+Opt+G = "Crear máscara de recorte").
+4. Recomendado: clic derecho en tu capa > "Convertir en objeto inteligente",
+   así puedes reescalar y reemplazar el diseño sin perder calidad.
+   Las sombras, luces y textura se aplican solas por encima.
+
+CAMBIAR COLORES
+- Color base: capa BASE > bloquea píxeles transparentes (icono del candado de cuadritos)
+  y rellena con Alt+Supr (color frontal). O añade una capa de Tono/Saturación recortada.
+- Cuello y puños: igual, en sus capas "Cuello (color)" y "Puños (color)".
+  Tienen textura de canalé; para conservarla usa una capa de "Color" recortada en modo Color.
+
+AJUSTAR REALISMO
+- Más/menos arrugas: opacidad de "SOMBRAS (Multiplicar)".
+- Más/menos brillo: opacidad de "LUCES (Trama)".
+- Tejido más/menos marcado: opacidad de "Textura tejido malla".
+- Camiseta oscura con poco relieve: sube SOMBRAS al 100 % y LUCES al 100 %; duplica LUCES si hace falta.
+
+QUE EL DISEÑO SIGA LAS ARRUGAS (opcional, nivel pro)
+Selecciona tu capa de diseño (rasterizada o dentro del objeto inteligente) >
+Filtro > Distorsionar > Desplazar > Horizontal 10, Vertical 10, "Estirar para ajustar",
+"Repetir píxeles de borde" > elige mapa_desplazamiento_frontal.psd (o _espalda).
+
+EXPORTAR
+Archivo > Exportar > Exportar como... (PNG o JPG). Para redes, 2000 px de ancho ya va sobrado.
