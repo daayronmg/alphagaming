@@ -85,6 +85,29 @@ export async function achievementsFor(userId: string) {
 
 achievementsRouter.get('/', h(async (req, res) => { res.json(await achievementsFor(req.user!.id)); }));
 
+/**
+ * Ranking de asistencia de la temporada (desde el 1 de septiembre). Solo suma el ensayo o acto
+ * en el que el componente fichó él mismo (QR o ubicación) y quedó como presente o con retraso.
+ * Si lo marcó la dirección a mano, no suma. Si fichó y luego la dirección le cambió el retraso, sí suma.
+ */
+achievementsRouter.get('/ranking', h(async (req, res) => {
+  const now = new Date();
+  const from = new Date(now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1, 8, 1);
+  const rows = await q<any>(`select u.id, u.name, count(e.id)::int as fichajes
+    from users u
+    left join attendance a on a.user_id = u.id and a.status in ('presente','retraso')
+      and (a.method in ('qr','gps') or exists (select 1 from attendance_log l where l.event_id = a.event_id and l.user_id = a.user_id and l.method in ('qr','gps')))
+    left join events e on e.id = a.event_id and e.status <> 'cancelado' and e.starts_at >= $1 and e.starts_at <= now() + interval '1 day'
+    where u.status = 'active' and (not u.is_demo or (select v.is_demo from users v where v.id = $2))
+    group by u.id, u.name
+    order by fichajes desc, u.name`, [from, req.user!.id]);
+  // puesto compartido cuando hay empate (1, 2, 2, 4…)
+  let pos = 0;
+  const ranked = rows.map((r, i) => { if (i === 0 || r.fichajes !== rows[i - 1].fichajes) pos = i + 1; return { ...r, pos }; });
+  const me = ranked.find((r) => r.id === req.user!.id) ?? null;
+  res.json({ from, rows: ranked.filter((r) => r.fichajes > 0), me });
+}));
+
 
 // la dirección puede ver los logros de cualquier componente (en su ficha)
 achievementsRouter.get('/:userId', h(async (req, res) => {

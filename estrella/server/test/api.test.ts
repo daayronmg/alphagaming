@@ -509,6 +509,31 @@ test('logros: se ganan con la asistencia oficial y la dirección los ve; un comp
   assert.equal((await b(`/logros/${uid}`)).status, 403);
 });
 
+test('ranking de asistencia: solo suma si fichas tú (QR o ubicación), no si te marca la dirección', async () => {
+  const a = await login('componente.a@estrella.demo');
+  const b = await login('componente.b@estrella.demo');
+  const ua = (await a('/logros')).data.user.id;
+  const ub = (await b('/logros')).data.user.id;
+  const before = (await a('/logros/ranking')).data;
+  const base = (id: string) => before.rows.find((r: any) => r.id === id)?.fichajes ?? 0;
+  const ev = async (t: string) => (await pool.query(`insert into events(type, title, starts_at, status) values ('ensayo', $1, now() - interval '3 hours', 'finalizado') returning id`, [t])).rows[0].id;
+  // A ficha por QR en dos ensayos y por ubicación en otro; B solo aparece marcado a mano
+  for (const m of ['qr', 'qr', 'gps']) await pool.query(`insert into attendance(event_id, user_id, status, method) values ($1,$2,'presente',$3)`, [await ev(`Ranking ${m}`), ua, m]);
+  await pool.query(`insert into attendance(event_id, user_id, status, method) values ($1,$2,'presente','manual')`, [await ev('Ranking manual'), ub]);
+  // A fichó, la dirección le cambió a retraso a mano: sigue sumando (queda en el historial)
+  const e5 = await ev('Ranking retraso');
+  await pool.query(`insert into attendance_log(event_id, user_id, old_status, new_status, method) values ($1,$2,null,'presente','qr')`, [e5, ua]);
+  await pool.query(`insert into attendance(event_id, user_id, status, method) values ($1,$2,'retraso','manual')`, [e5, ua]);
+  // fichó pero luego le pusieron ausente: no suma
+  const e6 = await ev('Ranking ausente');
+  await pool.query(`insert into attendance(event_id, user_id, status, method) values ($1,$2,'ausente','qr')`, [e6, ua]);
+  const r = (await b('/logros/ranking')).data;
+  assert.equal(r.rows.find((x: any) => x.id === ua).fichajes, base(ua) + 4);
+  assert.equal(r.rows.find((x: any) => x.id === ub)?.fichajes ?? 0, base(ub));
+  assert.equal(r.me.id, ub);
+  for (let i = 1; i < r.rows.length; i++) assert.ok(r.rows[i - 1].fichajes >= r.rows[i].fichajes);
+});
+
 test('web pública: cualquiera envía una solicitud sin cuenta; solo la dirección la ve', async () => {
   const send = (body: unknown) => fetch(`${base}/publico/solicitudes`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-estrella': '1' }, body: JSON.stringify(body) });
   assert.equal((await send({ kind: 'actuacion', name: 'Hermandad de prueba' })).status, 400); // sin teléfono ni correo
