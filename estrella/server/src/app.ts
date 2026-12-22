@@ -29,6 +29,7 @@ import { assistantRouter } from './routes/assistant.ts';
 import { statsRouter } from './routes/stats.ts';
 import { inventoryRouter } from './routes/inventory.ts';
 import { publicRouter, solicitudesRouter } from './routes/solicitudes.ts';
+import { salidasRouter } from './routes/salidas.ts';
 
 export function createApp() {
   const app = express();
@@ -78,6 +79,7 @@ export function createApp() {
   app.use('/api/logros', achievementsRouter);
   app.use('/api/publico', publicRouter);
   app.use('/api/solicitudes', solicitudesRouter);
+  app.use('/api/salidas', salidasRouter);
   app.use('/api/push', pushRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Ruta no encontrada.' }));
 

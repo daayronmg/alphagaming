@@ -553,6 +553,28 @@ test('web pública: cualquiera envía una solicitud sin cuenta; solo la direcci�
   assert.equal((await emilio('/solicitudes/pendientes')).data.count, 0);
 });
 
+test('salidas: solo la dirección; se crean a mano o desde una solicitud de actuación', async () => {
+  const member = await login('componente.a@estrella.demo');
+  assert.equal((await member('/salidas')).status, 403);
+  const emilio = await login('emilio@estrella.demo');
+  const sol = (await emilio('/solicitudes')).data.find((s: any) => s.kind === 'actuacion');
+  const a = await emilio(`/salidas/desde-solicitud/${sol.id}`, 'POST', {});
+  assert.equal(a.status, 200);
+  assert.equal(a.data.cofradia, 'Hermandad de prueba');
+  assert.equal(a.data.fecha, '2027-03-21');
+  assert.equal(a.data.estado, 'propuesta');
+  assert.equal((await emilio(`/salidas/desde-solicitud/${sol.id}`, 'POST', {})).data.id, a.data.id); // no se duplica
+  const upd = await emilio(`/salidas/${a.data.id}`, 'PATCH', { estado: 'confirmada', importe: '8.000', cobrado: '2400,50' });
+  assert.equal(upd.status, 200);
+  assert.equal(Number(upd.data.importe), 8000);
+  assert.equal(Number(upd.data.cobrado), 2400.5);
+  const b = await emilio('/salidas', 'POST', { cofradia: 'Cofradía manual', fecha: '22/03/2027' });
+  assert.equal(b.status, 400); // la fecha va como aaaa-mm-dd
+  const c = await emilio('/salidas', 'POST', { cofradia: 'Cofradía manual', fecha: '2027-03-22', hora: '21:00' });
+  assert.equal(c.status, 200);
+  assert.equal((await emilio('/salidas')).data.length, 2);
+});
+
 test('inscripciones: el equipo de redes ve solo las de quien quiere entrar; sin el permiso, nada', async () => {
   const send = (body: unknown) => fetch(`${base}/publico/solicitudes`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-estrella': '1' }, body: JSON.stringify(body) });
   assert.equal((await (await login('componente.d@estrella.demo'))('/solicitudes')).status, 403);

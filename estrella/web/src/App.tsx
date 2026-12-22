@@ -41,6 +41,7 @@ const Fichar = lazy(() => import('./pages/Fichar'));
 const QrEntrada = lazy(() => import('./pages/QrEntrada'));
 const AchievementsPage = lazy(() => import('./pages/Achievements'));
 const Requests = lazy(() => import('./pages/Requests'));
+const Salidas = lazy(() => import('./pages/Salidas'));
 
 /** Actualización automática: en cuanto hay versión nueva se instala sola, sin botones.
  *  Si estás tocando o en un ensayo en directo, espera a que salgas de esa pantalla o cierres la app. */
@@ -125,6 +126,7 @@ export default function App() {
             <Route path="ajustes" element={<SettingsPage />} />
             <Route path="logros" element={<AchievementsPage />} />
             <Route path="solicitudes" element={<Requests />} />
+            <Route path="salidas" element={<Salidas />} />
             <Route path="inscripciones" element={<Requests only="ingreso" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
