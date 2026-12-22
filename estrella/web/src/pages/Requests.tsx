@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Inbox, Phone, Mail, MessageCircle, CalendarDays, MapPin, Music } from '../components/icons';
-import { get, patch } from '../lib/api';
+import { useNavigate } from 'react-router-dom';
+import { Inbox, Phone, Mail, MessageCircle, CalendarDays, MapPin, Music, Flag } from '../components/icons';
+import { get, patch, post } from '../lib/api';
 import { useLoad, Spinner, Empty, ErrorBox, Tabs, useToast } from '../components/ui';
 import { useRealtime } from '../lib/realtime';
 import { fmtRelative } from '../lib/format';
@@ -14,6 +15,7 @@ const wa = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '').replace(
 /** Bandeja de la dirección. Con only="ingreso" es la sección «Inscripciones» del equipo de redes. */
 export default function Requests({ only }: { only?: 'ingreso' }) {
   const toast = useToast();
+  const nav = useNavigate();
   const [kindSel, setKind] = useState<'actuacion' | 'ingreso'>('actuacion');
   const kind = only ?? kindSel;
   const [show, setShow] = useState<'abiertas' | 'cerradas'>('abiertas');
@@ -34,6 +36,11 @@ export default function Requests({ only }: { only?: 'ingreso' }) {
     if ((r.note ?? '') === note) return;
     try { const s = await patch(`/solicitudes/${r.id}`, { note: note || null }); list.setData(rows.map((x) => (x.id === r.id ? { ...x, ...s } : x))); }
     catch (e) { toast({ kind: 'error', title: 'No se pudo guardar la nota', text: (e as Error).message }); }
+  };
+
+  const toSalida = async (r: any) => {
+    try { await post(`/salidas/desde-solicitud/${r.id}`); sync(rows.map((x) => (x.id === r.id && x.status === 'nueva' ? { ...x, status: 'en_curso' } : x))); nav('/salidas'); }
+    catch (e) { toast({ kind: 'error', title: 'No se pudo pasar a salidas', text: (e as Error).message }); }
   };
 
   const visible = rows.filter((r) => r.kind === kind && (show === 'cerradas' ? r.status === 'cerrada' : r.status !== 'cerrada'));
@@ -88,6 +95,7 @@ export default function Requests({ only }: { only?: 'ingreso' }) {
               </div>
               <textarea className="input" rows={2} placeholder={kind === 'ingreso' ? 'Nota interna (le he escrito, viene el jueves a probar…)' : 'Nota interna (precio hablado, fecha de prueba…)'} defaultValue={r.note ?? ''} onBlur={(e) => saveNote(r, e.target.value.trim())} />
               <div className="row wrap">
+                {r.kind === 'actuacion' && !only && <button className="btn sm" onClick={() => toSalida(r)}><Flag size={15} /> Pasar a salidas</button>}
                 {r.status !== 'en_curso' && r.status !== 'cerrada' && <button className="btn sm primary" onClick={() => setStatus(r, 'en_curso')}>Lo llevo yo</button>}
                 {r.status !== 'cerrada' ? <button className="btn sm" onClick={() => setStatus(r, 'cerrada')}>Cerrar</button>
                   : <button className="btn sm" onClick={() => setStatus(r, 'en_curso')}>Volver a abrir</button>}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   Home, CalendarDays, Library, Radio, Megaphone, MessageCircleQuestion, GraduationCap, Bot, Users, BarChart3,
-  Settings, Shield, Package, LogOut, Moon, Sun, Wifi, WifiOff, RefreshCw, Siren, CloudUpload, Baton, Music, Bell, UserRound, Trophy, Inbox, QrCode, UserPlus,
+  Settings, Shield, Package, LogOut, Moon, Sun, Wifi, WifiOff, RefreshCw, Siren, CloudUpload, Baton, Music, Bell, UserRound, Trophy, Inbox, QrCode, UserPlus, Flag,
 } from './icons';
 import { useAuth } from '../lib/auth';
 import { rt, useConn, useRealtime } from '../lib/realtime';
@@ -129,6 +129,7 @@ export default function Layout() {
     { to: '/asistente', label: 'Asistente', icon: <Bot size={19} />, group: 'Más' },
     { to: '/direccion', label: 'Panel de dirección', icon: <Baton size={19} />, show: director, group: 'Dirección' },
     { to: '/solicitudes', label: 'Solicitudes', icon: <Inbox size={19} />, show: seeRequests, count: solCount, group: 'Dirección' },
+    { to: '/salidas', label: 'Salidas', icon: <Flag size={19} />, show: seeRequests, group: 'Dirección' },
     { to: '/qr-entrada', label: 'QR de la entrada', icon: <QrCode size={19} />, show: can('events.manage'), group: 'Dirección' },
     { to: '/componentes', label: 'Componentes', icon: <Users size={19} />, show: isStaff || can('members.manage'), group: 'Dirección' },
     { to: '/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={19} />, show: can('stats.view') || canSection('attendance'), group: 'Dirección' },
