@@ -43,6 +43,10 @@ export function parseMusicXML(xml: string, title: string): { doc: ScoreDoc; warn
         const rep = child.querySelector('repeat');
         if (rep?.getAttribute('direction') === 'forward') meas.repeatStart = true;
         if (rep?.getAttribute('direction') === 'backward') meas.repeatEnd = true;
+        // casilla de 1ª o 2ª vez
+        const end = child.querySelector('ending');
+        const num = Number.parseInt(end?.getAttribute('number') ?? '', 10);
+        if (end && (num === 1 || num === 2)) meas.volta = num;
       } else if (tag === 'note') {
         const voice = child.querySelector('voice')?.textContent;
         if (voice && voice !== '1') { warnings.add('Se han ignorado notas de voces secundarias.'); continue; }
@@ -96,8 +100,10 @@ export function toMusicXML(doc: ScoreDoc): string {
   const measures = doc.measures.map((m, i) => {
     const attrs = i === 0 ? `<attributes><divisions>16</divisions><key><fifths>${doc.key}</fifths></key><time><beats>${doc.time[0]}</beats><beat-type>${doc.time[1]}</beat-type></time><clef>${clef}</clef>${doc.transposition ? `<transpose><diatonic>${Math.round(doc.transposition * 7 / 12)}</diatonic><chromatic>${doc.transposition}</chromatic></transpose>` : ''}</attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${doc.tempo}</per-minute></metronome></direction-type><sound tempo="${doc.tempo}"/></direction>` : '';
     const mark = m.mark ? `<direction placement="above"><direction-type><rehearsal>${esc(m.mark)}</rehearsal></direction-type></direction>` : '';
-    const left = m.repeatStart ? '<barline location="left"><repeat direction="forward"/></barline>' : '';
-    const right = m.repeatEnd ? '<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>' : '';
+    const endStart = m.volta ? `<ending number="${m.volta}" type="start"/>` : '';
+    const endStop = m.volta ? `<ending number="${m.volta}" type="${m.repeatEnd ? 'stop' : 'discontinue'}"/>` : '';
+    const left = m.repeatStart || m.volta ? `<barline location="left">${endStart}${m.repeatStart ? '<repeat direction="forward"/>' : ''}</barline>` : '';
+    const right = m.repeatEnd || m.volta ? `<barline location="right">${m.repeatEnd ? '<bar-style>light-heavy</bar-style>' : ''}${endStop}${m.repeatEnd ? '<repeat direction="backward"/>' : ''}</barline>` : '';
     const notes = m.notes.map((n) => {
       const d = DUR_DIV[n.dur] * (n.dots === 1 ? 1.5 : n.dots === 2 ? 1.75 : 1);
       const dyn = n.dyn && !['cresc', 'dim'].includes(n.dyn) ? `<direction placement="below"><direction-type><dynamics><${n.dyn}/></dynamics></direction-type></direction>` : '';

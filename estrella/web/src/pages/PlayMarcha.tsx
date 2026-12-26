@@ -10,6 +10,7 @@ import { toggleFullscreen, isFullscreen, onFullscreen } from '../lib/fullscreen'
 import { fileUrl } from '../lib/api';
 import AudioPlayer from '../components/AudioPlayer';
 import { playScores, unlockAudio, loadCornetSamples, cornetSamplesReady, type ScorePlayback } from '../lib/audio';
+import { parseMusicXML } from '../lib/musicxml';
 import { transcribePdf, noteheadMarksFromPdf, noteHeadsFromPdf } from '../lib/pdf';
 import { followHeads } from '../lib/follow';
 import { useRealtime } from '../lib/realtime';
@@ -228,6 +229,24 @@ export default function PlayMarcha({ marchaId, embedded }: { marchaId?: string; 
     } catch (e) { toast({ kind: 'error', text: (e as Error).message }); } finally { setBusy(false); }
   };
 
+  // marcha propia en foto: las notas se suben en un archivo MusicXML (MuseScore, Sibelius…)
+  const importXml = async (file: File | undefined) => {
+    const part = mine.part;
+    if (!part || !file) return;
+    setBusy(true);
+    try {
+      const { doc, warnings } = parseMusicXML(await file.text(), x.title);
+      if (!doc.measures.length) throw new Error('El archivo no tiene compases.');
+      if (!doc.transposition) {
+        const pending = await get<any[]>('/scores/pdf/pending?all=1').catch(() => []);
+        doc.transposition = pending.find((r) => r.part_id === part.id)?.transposition ?? doc.transposition;
+      }
+      await post(`/scores/pdf/${part.id}`, { content: doc, review: [], warnings });
+      toast({ kind: 'ok', text: `Notas listas: ${doc.measures.length} compases.` });
+      m.reload();
+    } catch (e) { toast({ kind: 'error', text: (e as Error).message }); } finally { setBusy(false); }
+  };
+
   const speeds = [100, 90, 80, 70, 60];
   const nextSpeed = () => { setSpeed(speeds[(speeds.indexOf(speed) + 1) % speeds.length] ?? 100); if (playing) stop(); };
   // pantalla completa y, donde el móvil lo permite (Android), giro a horizontal; en iPhone basta con girarlo
@@ -405,6 +424,7 @@ export default function PlayMarcha({ marchaId, embedded }: { marchaId?: string; 
           <div className="row">
             <Link className="btn primary lg" to={`/partitura/${mine.part.id}`}><FileText size={20} /> Ver mi partitura</Link>
             {(can('scores.publish') || x.private) && mine.part.file_kind !== 'image' && <button className="btn lg" disabled={busy} onClick={makeNotes}><Wand2 size={20} /> {busy ? 'Leyendo el PDF…' : 'Sacar las notas del PDF'}</button>}
+            {x.private && mine.part.file_kind === 'image' && <label className="btn lg"><Wand2 size={20} /> {busy ? 'Subiendo…' : 'Subir sus notas (MusicXML)'}<input type="file" accept=".musicxml,.xml,application/vnd.recordare.musicxml+xml,text/xml,application/xml" hidden disabled={busy} onChange={(e) => { void importXml(e.target.files?.[0]); e.target.value = ''; }} /></label>}
           </div>
         </div>
       ) : null}
