@@ -142,6 +142,22 @@ function AgendaItem({ e, past }: { e: any; past: boolean }) {
   );
 }
 
+const WEEK: [number, string][] = [[1, 'Lunes'], [2, 'Martes'], [3, 'Miércoles'], [4, 'Jueves'], [5, 'Viernes'], [6, 'Sábado'], [0, 'Domingo']];
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Domingo de la semana del inicio: por defecto se programa esa semana. */
+function defaultUntil(startLocal: string) {
+  const d = new Date(startLocal); if (Number.isNaN(d.getTime())) return '';
+  d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return ymd(d);
+}
+/** Fechas (con la hora del inicio) de los días marcados, desde el día de inicio hasta «Hasta el» incluido. */
+function seriesDates(startLocal: string, days: number[], until: string): Date[] {
+  const start = new Date(startLocal); if (Number.isNaN(start.getTime())) return [];
+  const end = until || defaultUntil(startLocal);
+  const out: Date[] = [];
+  for (let d = new Date(start); ymd(d) <= end && out.length < 120; d.setDate(d.getDate() + 1)) if (days.includes(d.getDay())) out.push(new Date(d));
+  return out;
+}
+
 export function EventForm({ initial, preset, onClose, onSaved }: { initial?: any; preset?: { type: string; title: string }; onClose: () => void; onSaved: (id: string) => void }) {
   const toast = useToast();
   const nav = useNavigate();
@@ -152,10 +168,24 @@ export function EventForm({ initial, preset, onClose, onSaved }: { initial?: any
   const [f, setF] = useState<any>(() => initial ? { ...initial, starts_at: toLocalInput(initial.starts_at), call_at: toLocalInput(initial.call_at), ends_at: toLocalInput(initial.ends_at), repertoire: initial.repertoire?.map((m: any) => m.id) ?? [] }
     : { type: preset?.type ?? 'ensayo', title: preset?.title ?? 'Ensayo', starts_at: toLocalInput(tomorrow), call_at: toLocalInput(new Date(tomorrow.getTime() - 15 * 60000)), ends_at: toLocalInput(new Date(tomorrow.getTime() + 2 * 3600000)), location: '', uniform: '', notes: '', responsible_id: '', section_ids: [], voice_ids: [], repertoire: [] });
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  // repetir: días de la semana (1 = lunes … 0 = domingo) hasta una fecha
+  const [days, setDays] = useState<number[]>([]);
+  const [until, setUntil] = useState('');
+  const dates = !initial && days.length ? seriesDates(f.starts_at, days, until) : [];
   const save = async () => {
     const body = { type: f.type, title: f.title, starts_at: fromLocalInput(f.starts_at), call_at: fromLocalInput(f.call_at), ends_at: fromLocalInput(f.ends_at), location: f.location || null, uniform: f.uniform || null, notes: f.notes || null, responsible_id: f.responsible_id || null, section_ids: f.section_ids, voice_ids: f.voice_ids ?? [], repertoire: f.repertoire, ...(initial ? { status: f.status } : {}) };
     try {
       if (initial) { await (await import('../lib/api')).put(`/events/${initial.id}`, body); onSaved(initial.id); }
+      else if (days.length) {
+        if (!dates.length) throw new Error('Ningún día marcado cae entre la fecha de inicio y «Hasta el».');
+        const start = new Date(f.starts_at).getTime();
+        const shift = (v: string, d: Date) => { if (!v) return null; const x = new Date(d.getTime() + new Date(v).getTime() - start); return x.toISOString(); };
+        const occurrences = dates.map((d) => ({ starts_at: d.toISOString(), call_at: shift(f.call_at, d), ends_at: shift(f.ends_at, d) }));
+        const { starts_at: _s, call_at: _c, ends_at: _e, ...rest } = body;
+        await post('/events/series', { ...rest, occurrences });
+        toast({ kind: 'ok', text: `${occurrences.length} ${occurrences.length === 1 ? 'evento creado' : 'eventos creados'}` });
+        onSaved(''); onClose();
+      }
       else { const r = await post('/events', body); toast({ kind: 'ok', text: 'Evento creado' }); onSaved(r.id); nav(`/eventos/${r.id}`); }
     } catch (e) { toast({ kind: 'error', text: (e as Error).message }); }
   };
@@ -172,6 +202,17 @@ export function EventForm({ initial, preset, onClose, onSaved }: { initial?: any
           <Field label="Responsable"><select className="input" value={f.responsible_id ?? ''} onChange={set('responsible_id')}><option value="">—</option>{(members.data ?? []).filter((m) => m.role !== 'member').map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
           {initial && <Field label="Estado"><select className="input" value={f.status} onChange={set('status')}><option value="programado">Programado</option><option value="cancelado">Cancelado</option><option value="finalizado">Finalizado</option></select></Field>}
         </div>
+        {!initial && (
+          <Field label="Repetir (opcional): marca los días y se crean todos de una vez, con la misma hora">
+            <div className="stack">
+              <div className="chips">{WEEK.map(([d, name]) => <button key={d} type="button" className={`chip ${days.includes(d) ? 'on' : ''}`} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}>{name}</button>)}</div>
+              {days.length > 0 && <div className="row">
+                <label className="row">Hasta el <input className="input" type="date" value={until || defaultUntil(f.starts_at)} onChange={(e) => setUntil(e.target.value)} /></label>
+                <span className="muted">{dates.length ? `Se crearán ${dates.length}: ${dates.slice(0, 6).map((d) => d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })).join(', ')}${dates.length > 6 ? '…' : ''}` : 'Ningún día marcado cae en esas fechas.'}</span>
+              </div>}
+            </div>
+          </Field>
+        )}
         <Field label="Secciones convocadas (ninguna = toda la banda)">
           <div className="chips">{(struct.data ?? []).map((s) => <button key={s.id} type="button" className={`chip ${f.section_ids.includes(s.id) ? 'on' : ''}`} onClick={() => setF({ ...f, section_ids: f.section_ids.includes(s.id) ? f.section_ids.filter((x: number) => x !== s.id) : [...f.section_ids, s.id] })}>{s.name}</button>)}</div>
         </Field>

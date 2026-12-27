@@ -745,3 +745,18 @@ test('recordatorio para confirmar: el día antes, una sola vez, y no a quien ya 
     await pool.query(`update events set status = 'cancelado' where id = $1`, [ev.data.id]);
   }
 });
+
+test('varios ensayos de una vez: mismas indicaciones, distintas fechas; un componente no puede', async () => {
+  const emilio = await login('emilio@estrella.demo');
+  const day = (n: number, h = 19.5) => new Date(Date.UTC(2031, 0, 6 + n, Math.floor(h), (h % 1) * 60)).toISOString(); // lunes 6/1/2031
+  const occurrences = [2, 0, 1].map((n) => ({ starts_at: day(n), ends_at: day(n, 21) }));
+  const r = await emilio('/events/series', 'POST', { type: 'ensayo', title: 'Ensayo general (serie)', notes: 'Puntualidad', section_ids: [], occurrences, notify: false });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.ids.length, 3);
+  const rows = (await pool.query(`select starts_at, ends_at, notes from events where id = any($1) order by starts_at`, [r.data.ids])).rows;
+  assert.deepEqual(rows.map((x) => x.starts_at.toISOString()), [day(0), day(1), day(2)]);
+  assert.ok(rows.every((x) => x.notes === 'Puntualidad' && x.ends_at.getTime() - x.starts_at.getTime() === 90 * 60_000));
+  const a = await login('componente.a@estrella.demo');
+  assert.equal((await a('/events/series', 'POST', { type: 'ensayo', title: 'No', section_ids: [], occurrences })).status, 403);
+  assert.equal((await emilio('/events/series', 'POST', { type: 'ensayo', title: 'Vacía', section_ids: [], occurrences: [] })).status, 400);
+});

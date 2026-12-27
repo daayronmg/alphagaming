@@ -213,6 +213,31 @@ eventsRouter.post('/', manage, h(async (req, res) => {
   if (b.notify !== false) sendRsvpInvites(e.id).catch((x) => console.error('[convocatoria]', x));
 }));
 
+/**
+ * Varios ensayos de una vez (p. ej. lunes, martes y miércoles a las 20:30): mismos datos, distintas fechas.
+ * El navegador calcula las fechas en hora de España. La convocatoria por correo sale solo para el primero:
+ * los demás tienen su recordatorio automático unas 30 horas antes.
+ */
+eventsRouter.post('/series', manage, h(async (req, res) => {
+  const occ = z.object({ starts_at: z.string().datetime({ offset: true }), call_at: z.string().datetime({ offset: true }).nullable().optional(), ends_at: z.string().datetime({ offset: true }).nullable().optional() });
+  const b = parse(eventBody.omit({ starts_at: true, call_at: true, ends_at: true }).extend({ occurrences: z.array(occ).min(1).max(120) }), req.body);
+  const list = [...b.occurrences].sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at));
+  const ids = await tx(async (c) => {
+    const out: string[] = [];
+    for (const o of list) {
+      const e = await one<any>(`insert into events(type, title, starts_at, call_at, ends_at, location, uniform, notes, responsible_id, section_ids, voice_ids, created_by)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
+        [b.type, b.title, o.starts_at, o.call_at ?? null, o.ends_at ?? null, b.location ?? null, b.uniform ?? null, b.notes ?? null, b.responsible_id ?? null, b.section_ids, b.voice_ids, req.user!.id], c);
+      for (const [i, m] of (b.repertoire ?? []).entries()) await q('insert into event_repertoire values ($1,$2,$3)', [e.id, m, i], c);
+      out.push(e.id);
+    }
+    return out;
+  });
+  for (const id of ids) hub.toAll({ t: 'events:changed', eventId: id });
+  res.json({ ids });
+  if (b.notify !== false) sendRsvpInvites(ids[0]).catch((x) => console.error('[convocatoria]', x));
+}));
+
 eventsRouter.put('/:id', manage, h(async (req, res) => {
   const b = parse(eventBody.partial(), req.body);
   const old = await one<any>('select * from events where id = $1', [req.params.id]);
