@@ -16,7 +16,7 @@ export default function Announcements() {
   const [creating, setCreating] = useState(false);
   const [reads, setReads] = useState<string | null>(null);
   const [docUp, setDocUp] = useState(false);
-  useRealtime((m) => { if (m.t === 'announcement') list.reload(); }, []);
+  useRealtime((m) => { if (m.t === 'announcement' || m.t === 'announcements:changed') list.reload(); }, []);
   const canPost = can('announce.all') || canSection('announce');
   const markRead = async (id: string) => { await post(`/comms/announcements/${id}/read`); list.reload(); };
   // entrar en Avisos cuenta como leído (así no le llega el recordatorio)

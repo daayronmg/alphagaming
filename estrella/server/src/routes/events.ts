@@ -253,7 +253,8 @@ eventsRouter.put('/:id', manage, h(async (req, res) => {
   // Cambio de última hora: si cambia hora, lugar o se cancela un evento próximo, se avisa como urgente
   const soon = new Date(old.starts_at).getTime() - Date.now() < 72 * 3600_000;
   const changed = (b.starts_at && new Date(b.starts_at).getTime() !== new Date(old.starts_at).getTime()) || (b.call_at && old.call_at && new Date(b.call_at).getTime() !== new Date(old.call_at).getTime()) || (b.location && b.location !== old.location) || (b.status === 'cancelado' && old.status !== 'cancelado');
-  if (soon && changed) {
+  const notify = b.notify !== false; // false: guardar sin avisar del cambio
+  if (notify && soon && changed) {
     const text = b.status === 'cancelado' ? `${old.title}: CANCELADO` : `${old.title}: cambio de ${b.location && b.location !== old.location ? 'lugar' : 'horario'}`;
     await q('update events set last_minute = $2, last_minute_at = now() where id = $1', [req.params.id, text]);
     const a = await one<any>(`insert into announcements(title, body, urgent, category, section_ids, author_id, event_id) values ($1,$2,true,'cambio',$3,$4,$5) returning *`,
@@ -263,7 +264,16 @@ eventsRouter.put('/:id', manage, h(async (req, res) => {
   hub.toAll({ t: 'events:changed', eventId: req.params.id });
   res.json({ ok: true });
   // por correo: cualquier cambio de día, hora o lugar, o la cancelación
-  if (changed && old.status === 'programado') sendEventChange(req.params.id, b.status === 'cancelado').catch((x) => console.error('[correo]', x));
+  if (notify && changed && old.status === 'programado') sendEventChange(req.params.id, b.status === 'cancelado').catch((x) => console.error('[correo]', x));
+}));
+
+// Quitar el aviso de "cambio de última hora" de un evento (y su anuncio)
+eventsRouter.delete('/:id/last-minute', manage, h(async (req, res) => {
+  await q('update events set last_minute = null, last_minute_at = null where id = $1', [req.params.id]);
+  await q(`delete from announcements where event_id = $1 and category = 'cambio'`, [req.params.id]);
+  hub.toAll({ t: 'events:changed', eventId: req.params.id });
+  hub.toAll({ t: 'announcements:changed' });
+  res.json({ ok: true });
 }));
 
 eventsRouter.delete('/:id', manage, h(async (req, res) => {
