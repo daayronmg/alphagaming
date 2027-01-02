@@ -74,7 +74,7 @@ export default function EventDetail() {
           {e.uniform && <div className="row nowrap"><Shirt size={18} className="faint" /><span className="small">{e.uniform}</span></div>}
         </div>
         {e.responsible_name && <p className="small muted" style={{ marginTop: 10 }}>Responsable: {e.responsible_name}</p>}
-        {e.last_minute && <Notice kind="danger" title="Cambio de última hora">{e.last_minute}</Notice>}
+        {e.last_minute && <Notice kind="danger" title="Cambio de última hora">{e.last_minute}{manage && <> <button className="btn sm" style={{ marginLeft: 8 }} onClick={async () => { if (confirm('¿Quitar el aviso de cambio de última hora?')) { await del(`/events/${id}/last-minute`); ev.reload(); } }}>Quitar aviso</button></>}</Notice>}
         {e.notes && <p className="pre small" style={{ marginTop: 12 }}>{e.notes}</p>}
       </div>
 

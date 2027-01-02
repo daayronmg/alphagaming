@@ -173,7 +173,7 @@ export function EventForm({ initial, preset, onClose, onSaved }: { initial?: any
   const [until, setUntil] = useState('');
   const dates = !initial && days.length ? seriesDates(f.starts_at, days, until) : [];
   const save = async () => {
-    const body = { type: f.type, title: f.title, starts_at: fromLocalInput(f.starts_at), call_at: fromLocalInput(f.call_at), ends_at: fromLocalInput(f.ends_at), location: f.location || null, uniform: f.uniform || null, notes: f.notes || null, responsible_id: f.responsible_id || null, section_ids: f.section_ids, voice_ids: f.voice_ids ?? [], repertoire: f.repertoire, ...(initial ? { status: f.status } : {}) };
+    const body = { type: f.type, title: f.title, starts_at: fromLocalInput(f.starts_at), call_at: fromLocalInput(f.call_at), ends_at: fromLocalInput(f.ends_at), location: f.location || null, uniform: f.uniform || null, notes: f.notes || null, responsible_id: f.responsible_id || null, section_ids: f.section_ids, voice_ids: f.voice_ids ?? [], repertoire: f.repertoire, ...(initial ? { status: f.status, notify: f.notify !== false } : {}) };
     try {
       if (initial) { await (await import('../lib/api')).put(`/events/${initial.id}`, body); onSaved(initial.id); }
       else if (days.length) {
@@ -227,7 +227,7 @@ export function EventForm({ initial, preset, onClose, onSaved }: { initial?: any
         </Field>
         <Field label="Uniformidad o material necesario"><input className="input" value={f.uniform ?? ''} onChange={set('uniform')} /></Field>
         <Field label="Indicaciones"><textarea className="input" value={f.notes ?? ''} onChange={set('notes')} /></Field>
-        {initial && <p className="xs muted">Si cambias hora o lugar de un evento de los próximos 3 días, se enviará un aviso urgente de cambio de última hora.</p>}
+        {initial && <label className="row nowrap small" style={{ gap: 8 }}><input type="checkbox" checked={f.notify !== false} onChange={(ev) => setF({ ...f, notify: ev.target.checked })} data-testid="event-notify" /> Avisar a la banda del cambio (aviso urgente de cambio de última hora y correo)</label>}
       </div>
     </Modal>
   );
